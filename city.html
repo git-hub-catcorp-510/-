@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>咸鱼省互动地图｜十城幻想图鉴</title>
+  <style>
+    :root {
+      --paper: #f7f3e9;
+      --panel: #fffdf8;
+      --ink: #263f41;
+      --muted: #718181;
+      --line: #e6e1d5;
+      --accent: #e97855;
+      --accent-soft: #fff0e8;
+      --teal: #327f79;
+      --teal-soft: #e4f2ed;
+      --sea: #b9dfe2;
+      --sea-deep: #9bcdd3;
+      --land: #f3ebcb;
+      --road: #fffaf0;
+      --shadow: 0 14px 40px rgba(46, 69, 65, .13);
+      --chip: #f2eee4;
+    }
+    body.night {
+      --paper: #172b31;
+      --panel: #20373c;
+      --ink: #edf5ed;
+      --muted: #a8bcba;
+      --line: #385056;
+      --accent: #ff9975;
+      --accent-soft: #4a3935;
+      --teal: #87c9b8;
+      --teal-soft: #294a48;
+      --sea: #244b59;
+      --sea-deep: #1d414f;
+      --land: #52645a;
+      --road: #8c9680;
+      --chip: #2b4449;
+      --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      overflow: hidden;
+      transition: background .25s, color .25s;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 3px solid rgba(233,120,85,.32); outline-offset: 2px; }
+    .app { height: 100%; display: grid; grid-template-rows: 72px minmax(0, 1fr) 30px; }
+
+    .topbar {
+      display: flex; align-items: center; gap: 16px; padding: 0 24px;
+      background: var(--panel); border-bottom: 1px solid var(--line); z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 278px; }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center;
+      background: var(--accent-soft); font-size: 25px; transform: rotate(-4deg);
+      box-shadow: inset 0 0 0 1px rgba(233,120,85,.12);
+    }
+    .brand h1 { font-size: 18px; margin: 0 0 3px; letter-spacing: .04em; }
+    .brand p { margin: 0; color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+    .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); flex: 1; }
+    .breadcrumb strong { color: var(--ink); font-weight: 700; }
+    .header-stats { padding: 6px 10px; border-radius: 9px; background: var(--teal-soft); color: var(--teal); font-size: 10px; white-space: nowrap; }
+    .weather {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px;
+      background: var(--chip); font-size: 12px; white-space: nowrap;
+    }
+    .icon-btn {
+      border: 1px solid var(--line); background: var(--panel); width: 38px; height: 38px; flex: 0 0 auto;
+      border-radius: 12px; cursor: pointer; display: grid; place-items: center; font-size: 17px;
+      transition: transform .18s, background .18s;
+    }
+    .icon-btn:hover { transform: translateY(-2px); background: var(--chip); }
+
+    .workspace { min-height: 0; display: grid; grid-template-columns: 318px minmax(0, 1fr); }
+    .sidebar {
+      min-height: 0; display: flex; flex-direction: column; background: var(--panel);
+      border-right: 1px solid var(--line); z-index: 10;
+    }
+    .side-top { padding: 16px 18px 12px; }
+    .eyebrow { color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .18em; margin-bottom: 5px; }
+    .side-top h2 { font-size: 20px; margin: 0 0 4px; }
+    .side-top .sub { color: var(--muted); font-size: 11px; margin: 0 0 12px; }
+    .city-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .city-chip {
+      min-width: 0; border: 1px solid var(--line); background: var(--panel); border-radius: 9px;
+      padding: 7px 2px; font-size: 10px; cursor: pointer; white-space: nowrap; transition: .18s;
+    }
+    .city-chip:hover { background: var(--paper); transform: translateY(-1px); }
+    .city-chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+    .search-box { position: relative; }
+    .search-box .search-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); opacity: .55; }
+    .search-box input {
+      width: 100%; height: 41px; border: 1px solid var(--line); border-radius: 13px;
+      background: var(--paper); color: var(--ink); padding: 0 36px 0 39px; font-size: 13px;
+    }
+    .search-box input::placeholder { color: var(--muted); }
+    .key {
+      position: absolute; right: 11px; top: 10px; border: 1px solid var(--line); border-radius: 5px;
+      color: var(--muted); font-size: 11px; line-height: 19px; width: 20px; text-align: center;
+    }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 11px; }
+    .chip {
+      border: 0; background: var(--chip); border-radius: 999px; padding: 6px 10px;
+      font-size: 10px; cursor: pointer; transition: .18s;
+    }
+    .chip:hover { transform: translateY(-1px); }
+    .chip.active { color: white; background: var(--teal); box-shadow: 0 4px 12px rgba(50,127,121,.2); }
+    body.night .chip.active { color: #17332f; }
+    .chip.saved-filter.active { background: var(--accent); color: white; }
+    .district-filter {
+      display: none; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;
+      background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 7px 10px; font-size: 11px;
+    }
+    .district-filter.show { display: flex; }
+    .district-filter button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 2px; }
+    .list-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 18px 9px; }
+    .list-head strong { font-size: 12px; }
+    .list-tools { display: flex; align-items: center; gap: 7px; }
+    .list-head span { font-size: 10px; color: var(--muted); }
+    .random-btn { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 5px 8px; font-size: 10px; cursor: pointer; }
+    .random-btn:hover { filter: brightness(1.03); transform: rotate(-1deg); }
+    .place-list { min-height: 0; overflow-y: auto; padding: 0 10px 18px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+    .place-item {
+      width: 100%; display: grid; grid-template-columns: 42px minmax(0,1fr) 20px; gap: 11px; align-items: center;
+      text-align: left; padding: 10px; border: 1px solid transparent; border-radius: 14px;
+      background: transparent; cursor: pointer; transition: .18s;
+    }
+    .place-item:hover { background: var(--paper); transform: translateX(2px); }
+    .place-item.active { background: var(--accent-soft); border-color: rgba(233,120,85,.2); }
+    .place-icon { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-size: 21px; background: var(--chip); }
+    .place-item.active .place-icon { background: var(--panel); }
+    .place-name { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .place-meta { display: block; color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .place-arrow { color: var(--muted); font-size: 17px; }
+    .empty { text-align: center; color: var(--muted); padding: 38px 10px; font-size: 12px; line-height: 2; }
+    .empty button { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 9px; padding: 7px 12px; cursor: pointer; }
+    .side-note { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.55; }
+
+    .map-shell { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sea); }
+    #cityMap { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; cursor: grab; }
+    #cityMap.dragging { cursor: grabbing; }
+    #cityMap text { font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; pointer-events: none; }
+    .sea { fill: var(--sea); transition: fill .25s; }
+    .sea-line { fill: none; stroke: var(--sea-deep); stroke-width: 3; stroke-linecap: round; opacity: .65; }
+    .land, .city-land { fill: var(--land); stroke: rgba(255,255,255,.78); stroke-width: 5; transition: fill .25s, filter .2s; }
+    .city-land { cursor: pointer; filter: url(#landShadow); }
+    .city-land:hover { filter: url(#landShadow) brightness(1.04); }
+    .district { stroke: rgba(255,255,255,.72); stroke-width: 3; cursor: pointer; transition: opacity .2s, filter .2s; }
+    .district:hover, .district.active { filter: brightness(1.035) saturate(1.12); stroke: var(--accent); stroke-width: 5; }
+    body.night .district { opacity: .82; }
+    .district-label { fill: #385453; font-size: 23px; font-weight: 800; letter-spacing: 4px; text-anchor: middle; }
+    .district-sub { fill: #5e7771; font-size: 10px; font-weight: 600; letter-spacing: 2px; text-anchor: middle; }
+    body.night .district-label { fill: #eef3d8; }
+    body.night .district-sub { fill: #d4dec4; }
+    .mini-district-label { fill: #425e59; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-anchor: middle; }
+    body.night .mini-district-label { fill: #eef3d8; }
+    .city-title { fill: var(--ink); font-size: 25px; font-weight: 800; letter-spacing: 2px; }
+    .city-sub { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: 1.5px; }
+    .city-number { fill: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: 2px; }
+    .road-case { fill: none; stroke: rgba(116,116,88,.16); stroke-width: 19; stroke-linecap: round; stroke-linejoin: round; }
+    .road { fill: none; stroke: var(--road); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+    .road-small { fill: none; stroke: var(--road); stroke-width: 7; stroke-linecap: round; opacity: .85; }
+    .road-mini-case { fill: none; stroke: rgba(116,116,88,.14); stroke-width: 12; stroke-linecap: round; }
+    .road-mini { fill: none; stroke: var(--road); stroke-width: 7; stroke-linecap: round; }
+    .road-name { fill: #80918a; font-size: 10px; letter-spacing: 2px; }
+    body.night .road-name { fill: #e0e5ce; }
+    .river { fill: none; stroke: #91ccd4; stroke-width: 25; stroke-linecap: round; }
+    .river-shine { fill: none; stroke: rgba(255,255,255,.5); stroke-width: 3; stroke-linecap: round; }
+    .rail { fill: none; stroke: #638f9e; stroke-width: 4; stroke-dasharray: 9 7; }
+    .rail-station { fill: white; stroke: #638f9e; stroke-width: 3; }
+    .intercity { fill: none; stroke: rgba(80,132,145,.6); stroke-width: 3; stroke-dasharray: 10 10; }
+    .intercity.ferry-line { stroke: rgba(255,255,255,.65); stroke-width: 4; stroke-dasharray: 3 12; stroke-linecap: round; }
+    .intercity-label { fill: #5c8f98; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-anchor: middle; }
+    body.night .intercity-label { fill: #a4ccd2; }
+    .map-label { fill: #5d7776; font-size: 11px; font-weight: 600; }
+    .sea-label { fill: #5c969e; font-size: 18px; font-weight: 700; letter-spacing: 7px; }
+    body.night .sea-label { fill: #83b8c0; }
+    .tree { fill: #87ad83; stroke: #f7f1d7; stroke-width: 2; }
+    .mountain { fill: #b5b894; stroke: #f7f1d7; stroke-width: 2; }
+    .building { fill: #e8cfa6; stroke: #fff7e6; stroke-width: 2; }
+    .pier { fill: #b89870; stroke: #f6e8ce; stroke-width: 2; }
+    .decor-line { fill: none; stroke: rgba(255,250,240,.65); stroke-width: 5; stroke-linecap: round; }
+    .marker { cursor: pointer; transition: opacity .2s; }
+    .marker .halo { fill: rgba(255,255,255,.45); opacity: 0; transition: opacity .18s; }
+    .marker:hover .halo, .marker.selected .halo { opacity: 1; }
+    .marker .pin { fill: var(--panel); stroke: white; stroke-width: 3; filter: url(#markerShadow); transition: transform .18s; }
+    .marker:hover .pin, .marker.selected .pin { stroke: var(--accent); stroke-width: 4; }
+    .marker.selected .pin { fill: var(--accent-soft); }
+    .marker .marker-emoji { font-size: 19px; text-anchor: middle; dominant-baseline: central; }
+    .marker .label-bg { fill: rgba(255,253,248,.94); stroke: rgba(95,112,103,.13); transition: opacity .18s; }
+    body.night .marker .label-bg { fill: rgba(32,55,60,.94); stroke: #4d6263; }
+    .marker .marker-label { fill: var(--ink); font-size: 10px; font-weight: 700; text-anchor: middle; transition: opacity .18s; }
+    #cityMap.overview .marker .label-bg, #cityMap.overview .marker .marker-label { opacity: 0; }
+    #cityMap.overview .marker:hover .label-bg, #cityMap.overview .marker:hover .marker-label,
+    #cityMap.overview .marker.selected .label-bg, #cityMap.overview .marker.selected .marker-label { opacity: 1; }
+    body.hide-labels .marker .label-bg, body.hide-labels .marker .marker-label { opacity: 0 !important; }
+    .marker.filtered { display: none; }
+    .route-path { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 10 10; animation: march 1s linear infinite; filter: url(#markerShadow); }
+    .route-start { fill: var(--teal); stroke: white; stroke-width: 4; }
+    .route-end { fill: var(--accent); stroke: white; stroke-width: 4; }
+    .route-stop { fill: var(--panel); stroke: var(--accent); stroke-width: 3; }
+    .route-stop-number { fill: var(--accent); font-size: 10px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+    @keyframes march { to { stroke-dashoffset: -20; } }
+
+    .map-badge {
+      position: absolute; left: 20px; top: 20px; display: flex; align-items: center; gap: 9px;
+      background: var(--panel); padding: 10px 13px; border-radius: 13px; box-shadow: var(--shadow);
+      font-size: 11px; pointer-events: none;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #63a975; box-shadow: 0 0 0 4px rgba(99,169,117,.13); }
+    .map-actions { position: absolute; right: 80px; bottom: 24px; display: flex; gap: 8px; }
+    .map-action {
+      border: 0; background: var(--panel); color: var(--ink); border-radius: 12px; padding: 10px 13px;
+      box-shadow: var(--shadow); font-size: 11px; cursor: pointer;
+    }
+    .map-action:hover, .map-action.active { background: var(--accent-soft); color: var(--accent); }
+    .zoom-box {
+      position: absolute; right: 20px; bottom: 24px; display: flex; flex-direction: column;
+      background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden;
+    }
+    .zoom-box button { width: 42px; height: 40px; border: 0; background: transparent; cursor: pointer; font-size: 19px; }
+    .zoom-box button:hover { background: var(--chip); }
+    .zoom-box button + button { border-top: 1px solid var(--line); }
+    .zoom-box .zoom-value { font-size: 9px; height: 25px; color: var(--muted); }
+    .legend {
+      position: absolute; left: 20px; bottom: 22px; background: var(--panel); border-radius: 13px;
+      padding: 11px 14px; box-shadow: var(--shadow); font-size: 10px; color: var(--muted);
+    }
+    .legend-title { color: var(--ink); font-weight: 700; margin-bottom: 7px; }
+    .legend-items { display: flex; gap: 13px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .scale { margin-top: 9px; display: flex; align-items: flex-end; gap: 5px; }
+    .scale-line { width: 65px; height: 6px; border: solid var(--muted); border-width: 0 1px 1px; }
+
+    .detail {
+      position: absolute; right: 20px; top: 72px; width: 326px; max-height: calc(100% - 180px);
+      overflow-y: auto; background: var(--panel); border-radius: 20px; box-shadow: var(--shadow);
+      padding: 20px; transform: translateX(360px); opacity: 0; pointer-events: none; transition: .25s ease;
+    }
+    .detail.show { transform: translateX(0); opacity: 1; pointer-events: auto; }
+    .detail-close { position: absolute; right: 12px; top: 12px; border: 0; background: var(--chip); border-radius: 50%; width: 28px; height: 28px; cursor: pointer; }
+    .detail-hero { width: 54px; height: 54px; border-radius: 17px; background: var(--accent-soft); display: grid; place-items: center; font-size: 29px; margin-bottom: 14px; }
+    .detail-kicker { color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .12em; margin-bottom: 5px; }
+    .detail h3 { font-size: 21px; margin: 0 30px 8px 0; }
+    .detail-desc { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 0 0 15px; }
+    .detail-info { display: grid; gap: 9px; padding: 13px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+    .info-row { display: grid; grid-template-columns: 55px 1fr; gap: 10px; font-size: 11px; line-height: 1.5; }
+    .info-row span:first-child { color: var(--muted); }
+    .route-info { display: none; margin-top: 13px; padding: 11px; background: var(--teal-soft); border-radius: 11px; color: var(--teal); font-size: 11px; line-height: 1.65; }
+    .route-info.show { display: block; }
+    .route-info ol { margin: 7px 0 0; padding-left: 20px; }
+    .route-info li { margin: 3px 0; }
+    .detail-buttons { display: flex; gap: 7px; margin-top: 15px; }
+    .primary-btn, .secondary-btn { flex: 1; border-radius: 11px; padding: 10px 7px; font-size: 11px; cursor: pointer; }
+    .primary-btn { border: 0; background: var(--accent); color: white; font-weight: 700; }
+    .primary-btn:hover { filter: brightness(1.06); }
+    .secondary-btn { border: 1px solid var(--line); background: var(--panel); }
+    .secondary-btn:hover { background: var(--chip); }
+    .secondary-btn.saved { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+    .toast {
+      position: absolute; left: 50%; bottom: 25px; transform: translate(-50%, 20px); opacity: 0;
+      background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 999px;
+      font-size: 11px; pointer-events: none; transition: .25s; box-shadow: var(--shadow); z-index: 15;
+      max-width: calc(100% - 160px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .statusbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; letter-spacing: .04em; }
+    .statusbar strong { color: var(--teal); }
+    .mobile-list { display: none; }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 280px minmax(0,1fr); }
+      .brand { min-width: 238px; }
+      .weather { display: none; }
+      .detail { width: 292px; }
+      .legend-items { gap: 8px; }
+      .city-nav { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    }
+    @media (max-width: 740px) {
+      .app { grid-template-rows: 62px minmax(0,1fr) 26px; }
+      .topbar { padding: 0 12px; gap: 8px; }
+      .brand { min-width: 0; flex: 1; }
+      .brand-mark { width: 38px; height: 38px; }
+      .brand h1 { font-size: 15px; }
+      .brand p, .breadcrumb, .header-stats { display: none; }
+      .workspace { display: block; position: relative; }
+      .map-shell { height: 100%; }
+      .sidebar { position: absolute; left: 10px; top: 10px; bottom: 10px; width: min(304px, calc(100% - 20px)); border-radius: 18px; box-shadow: var(--shadow); transform: translateX(-120%); transition: .25s; }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-list { display: grid; }
+      .map-badge { top: 14px; left: 62px; max-width: calc(100% - 200px); }
+      .map-badge span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .map-actions { top: 14px; right: 12px; bottom: auto; }
+      .map-action { padding: 10px; }
+      .map-action span { display: none; }
+      .detail { right: 62px; top: auto; bottom: 66px; width: calc(100% - 76px); max-height: 55%; }
+      .legend { display: none; }
+      .statusbar span:last-child { display: none; }
+      .toast { max-width: calc(100% - 90px); bottom: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">🐱</div>
+      <div><h1>咸鱼省互动地图</h1><p>TEN CITIES · FANTASY ATLAS</p></div>
+    </div>
+    <div class="breadcrumb"><span>小猫猫国</span><span>›</span><span>咸鱼省</span><span>›</span><strong id="currentCityBreadcrumb">十城全景</strong></div>
+    <div class="header-stats">10 座城市 · 72 个地标</div>
+    <div class="weather" title="幻想城市即时天气"><span id="weatherIcon">🌤️</span><span id="weatherText">十城联播 · 适合出发</span></div>
+    <button class="icon-btn mobile-list" id="listToggle" aria-label="打开地点列表">☰</button>
+    <button class="icon-btn" id="themeToggle" aria-label="切换夜间模式" title="切换日间 / 夜间">🌙</button>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <div class="eyebrow">PROVINCE EXPLORER</div>
+        <h2>今天去哪喵？</h2>
+        <p class="sub">十城联动，选一个目的地开始漫游。</p>
+        <div class="city-nav" id="cityNav" aria-label="城市切换"></div>
+        <div class="search-box">
+          <span class="search-icon">⌕</span>
+          <input id="searchInput" type="search" placeholder="跨城搜索 72 个地标…" autocomplete="off" aria-label="搜索地点">
+          <span class="key">/</span>
+        </div>
+        <div class="filters" id="filters" aria-label="地点分类">
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="sights">景点</button>
+          <button class="chip" data-filter="food">美食</button>
+          <button class="chip" data-filter="transit">交通</button>
+          <button class="chip" data-filter="life">生活</button>
+          <button class="chip saved-filter" id="favoritesFilter">♡ 收藏 <span id="savedCount">0</span></button>
+        </div>
+        <div class="district-filter" id="districtFilter"><span id="districtFilterText"></span><button id="clearDistrict" aria-label="清除城区筛选">✕</button></div>
+      </div>
+      <div class="list-head"><strong>推荐目的地</strong><div class="list-tools"><span id="resultCount">72 个地点</span><button class="random-btn" id="randomPlace" title="从当前筛选结果中随机探索">随机逛逛</button></div></div>
+      <div class="place-list" id="placeList"></div>
+      <div class="side-note">🐾 小猫猫国测绘局 · 第 8 版<br>本地图与地名均为幻想设定，不作真实导航使用。</div>
+    </aside>
+
+    <section class="map-shell" id="mapShell" aria-label="咸鱼省十城互动地图">
+      <svg id="cityMap" class="overview" viewBox="0 0 2360 1650" preserveAspectRatio="xMidYMid meet" role="img" aria-label="可拖拽缩放的咸鱼省十城幻想地图">
+        <defs>
+          <filter id="landShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#47787a" flood-opacity=".18"/></filter>
+          <filter id="markerShadow" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#304f4c" flood-opacity=".25"/></filter>
+          <linearGradient id="beachGrad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4dfa8"/><stop offset="1" stop-color="#ead09b"/></linearGradient>
+          <path id="ringRoad" d="M310 335 C390 240 625 220 760 300 C875 370 845 510 735 565 C600 630 400 575 315 485 C265 432 265 380 310 335 Z"/>
+          <path id="centralRoad" d="M175 425 C350 410 510 400 690 410 C830 418 920 405 1015 375"/>
+          <path id="northRoad" d="M440 115 C450 210 480 280 540 365 C610 465 640 565 625 675"/>
+          <path id="coastRoad" d="M780 155 C820 240 900 290 950 360 C990 420 955 520 875 585"/>
+          <path id="southRoad" d="M180 555 C350 530 500 575 660 580 C770 585 850 555 930 520"/>
+          <clipPath id="naigaiClip"><path d="M30 160 C20 90 90 30 160 45 C220 0 300 35 340 55 C420 35 480 90 465 155 C500 220 440 295 360 280 C300 330 210 300 160 285 C80 310 20 250 30 160 Z"/></clipPath>
+          <clipPath id="shanhuClip"><path d="M35 150 C10 90 70 35 145 50 C200 10 270 30 315 60 C390 20 475 65 465 135 C505 200 450 260 390 255 C340 320 245 295 205 275 C120 320 35 260 55 205 Z"/></clipPath>
+          <clipPath id="songguoClip"><path d="M45 120 C60 40 145 25 200 55 C255 5 340 40 360 70 C440 45 485 120 455 170 C490 230 420 300 350 270 C290 320 210 285 170 270 C95 300 20 240 45 180 Z"/></clipPath>
+          <clipPath id="xingshaClip"><path d="M25 150 C35 75 115 40 175 60 C235 10 320 40 350 70 C430 45 480 105 460 170 C485 240 400 290 340 265 C280 315 195 280 160 265 C75 295 10 230 25 150 Z"/></clipPath>
+          <clipPath id="fenglingClip"><path d="M40 135 C25 65 105 30 170 55 C225 15 300 35 345 65 C420 30 480 95 455 155 C490 220 430 285 360 260 C300 310 215 285 170 265 C90 300 20 235 40 175 Z"/></clipPath>
+          <clipPath id="mitaoClip"><path d="M35 145 C20 70 100 30 165 55 C225 10 305 35 350 65 C425 35 480 95 460 160 C490 230 420 290 350 265 C285 315 205 285 160 265 C80 300 15 230 35 145 Z"/></clipPath>
+          <clipPath id="moyuClip"><path d="M30 155 C15 85 85 35 155 50 C215 5 295 40 345 65 C420 25 480 85 465 150 C495 220 430 290 360 265 C295 315 210 285 165 265 C85 300 15 240 30 155 Z"/></clipPath>
+          <clipPath id="qishuiClip"><path d="M40 140 C25 70 95 30 165 55 C230 15 300 35 345 65 C425 30 480 100 455 160 C490 225 425 290 355 265 C290 315 210 280 165 265 C85 295 20 235 40 140 Z"/></clipPath>
+          <clipPath id="dengyingClip"><path d="M30 150 C20 80 90 35 160 50 C220 10 300 35 345 65 C425 35 480 90 465 155 C495 225 430 290 360 265 C295 315 215 285 165 265 C85 300 15 235 30 150 Z"/></clipPath>
+        </defs>
+
+        <rect class="sea" width="2360" height="1650"/>
+        <g aria-hidden="true">
+          <path class="sea-line" d="M35 520 q18 -12 36 0 t36 0 M1660 520 q18 -12 36 0 t36 0 M1090 90 q18 -12 36 0 t36 0 M1080 1010 q18 -12 36 0 t36 0"/>
+          <path class="sea-line" d="M550 1030 q18 -12 36 0 t36 0 M1170 560 q18 -12 36 0 t36 0 M1720 170 q18 -12 36 0"/>
+          <text class="sea-label" x="1180" y="535" text-anchor="middle">咸 鱼 省 · 十 城 海 域 图</text>
+          <text class="sea-label" x="1730" y="760" transform="rotate(90 1730 760)">鳕 鱼 海</text>
+          <g transform="translate(1130 720)"><path d="M0 18 L38 18 L31 28 L8 28 Z" fill="#fff7e7"/><path d="M19 17 L19 -15 L36 10 Z" fill="#e97855"/><path d="M16 17 L16 -9 L3 11 Z" fill="#fff7e7"/></g>
+          <g transform="translate(570 430) scale(.8)"><path d="M0 18 L38 18 L31 28 L8 28 Z" fill="#fff7e7"/><path d="M19 17 L19 -15 L36 10 Z" fill="#e97855"/><path d="M16 17 L16 -9 L3 11 Z" fill="#fff7e7"/></g>
+        </g>
+
+        <g id="viewport">
+          <g aria-hidden="true">
+            <path class="intercity" d="M328 302 C510 160 700 165 880 280 C1060 390 1290 390 1470 280 C1650 170 1880 170 2060 280"/>
+            <path class="intercity" d="M290 810 C490 660 690 660 880 810 C1060 950 1280 950 1470 810 C1660 670 1870 670 2060 810"/>
+            <path class="intercity" d="M710 1340 C900 1190 1280 1190 1470 1340"/>
+            <path class="intercity ferry-line" d="M328 320 C240 500 230 650 290 790 M880 300 C820 470 820 640 880 790 M1470 300 C1410 470 1410 640 1470 790 M2060 300 C2130 470 2130 640 2060 790"/>
+            <path class="intercity ferry-line" d="M300 830 C360 1050 500 1200 690 1340 M880 830 C840 1040 790 1190 730 1340 M1470 830 C1500 1030 1500 1190 1470 1320 M2050 830 C1890 1040 1690 1200 1490 1340"/>
+            <path class="intercity" d="M345 310 C760 540 1570 540 2040 310 M310 790 C760 580 1560 580 2040 790"/>
+            <text class="intercity-label" x="600" y="188">咸鱼省十城环线铁路</text>
+            <text class="intercity-label" x="1130" y="1190">十城蓝海豚渡轮</text>
+          </g>
+
+          <g class="city-heading" transform="translate(410 42)"><text class="city-number">01 · 18 PLACES</text><text class="city-title" y="30">鳕鱼市</text><text class="city-sub" y="49">XUEYU · 海港与旧城</text></g>
+          <g class="city-heading" transform="translate(630 42)"><text class="city-number">02 · 6 PLACES</text><text class="city-title" y="30">奶盖市</text><text class="city-sub" y="49">NAIGAI · 雪山与牧场</text></g>
+          <g class="city-heading" transform="translate(1220 42)"><text class="city-number">03 · 6 PLACES</text><text class="city-title" y="30">珊瑚角市</text><text class="city-sub" y="49">CORAL CAPE · 群岛与潮汐</text></g>
+          <g class="city-heading" transform="translate(1810 42)"><text class="city-number">04 · 6 PLACES</text><text class="city-title" y="30">松果市</text><text class="city-sub" y="49">PINE CONE · 森林与手作</text></g>
+          <g class="city-heading" transform="translate(40 572)"><text class="city-number">05 · 6 PLACES</text><text class="city-title" y="30">星砂市</text><text class="city-sub" y="49">STAR SAND · 沙丘与星空</text></g>
+          <g class="city-heading" transform="translate(630 572)"><text class="city-number">06 · 6 PLACES</text><text class="city-title" y="30">风铃市</text><text class="city-sub" y="49">WIND CHIME · 梯田与古镇</text></g>
+          <g class="city-heading" transform="translate(1220 572)"><text class="city-number">07 · 6 PLACES</text><text class="city-title" y="30">蜜桃市</text><text class="city-sub" y="49">HONEY PEACH · 果园与花田</text></g>
+          <g class="city-heading" transform="translate(1810 572)"><text class="city-number">08 · 6 PLACES</text><text class="city-title" y="30">墨玉市</text><text class="city-sub" y="49">INK JADE · 峡谷与书院</text></g>
+          <g class="city-heading" transform="translate(460 1102)"><text class="city-number">09 · 6 PLACES</text><text class="city-title" y="30">汽水市</text><text class="city-sub" y="49">SODA POP · 工厂与乐园</text></g>
+          <g class="city-heading" transform="translate(1220 1102)"><text class="city-number">10 · 6 PLACES</text><text class="city-title" y="30">灯影市</text><text class="city-sub" y="49">LANTERN GLOW · 运河与灯会</text></g>
+
+          <g id="city-xueyu" data-city="xueyu" transform="translate(40 110) scale(.48)">
+            <path class="land city-land" data-city="xueyu" d="M70 100 C190 40 300 80 390 60 C520 20 650 80 720 120 C790 160 870 120 930 170 C1000 225 970 290 1040 330 C1110 370 1070 450 1100 520 C1130 590 1040 640 970 620 C900 600 880 690 790 680 C700 670 690 740 580 710 C470 680 430 740 330 690 C230 640 160 690 110 610 C60 530 110 460 60 390 C10 320 60 250 40 190 C25 145 40 120 70 100 Z"/>
+            <g id="districts">
+              <path class="district" data-city="xueyu" data-district="盐焗山区" fill="#e4d9b8" d="M70 100 C190 40 300 80 390 60 C445 45 485 48 530 55 L500 265 L310 335 L85 320 C45 270 60 230 40 190 C25 145 40 120 70 100 Z"/>
+              <path class="district" data-city="xueyu" data-district="云尾新城" fill="#d9e3c5" d="M530 55 C610 60 665 90 720 120 C790 160 870 120 930 170 C990 215 980 270 1015 310 L780 340 L700 275 L500 265 Z"/>
+              <path class="district" data-city="xueyu" data-district="鱼腹主城" fill="#f0cfa8" d="M310 335 L500 265 L700 275 L780 340 L835 465 L735 565 L500 575 L315 485 C265 432 265 380 310 335 Z"/>
+              <path class="district" data-city="xueyu" data-district="鳕鳕港" fill="#d2dfc6" d="M780 340 L1015 310 L1040 330 C1110 370 1070 450 1100 520 C1130 590 1040 640 970 620 C930 612 905 620 875 585 L835 465 Z"/>
+              <path class="district" data-city="xueyu" data-district="猫爪湾" fill="url(#beachGrad)" d="M85 320 L310 335 C265 380 265 432 315 485 L500 575 L430 710 C390 710 365 705 330 690 C230 640 160 690 110 610 C60 530 110 460 60 390 Z"/>
+              <path class="district" data-city="xueyu" data-district="月光鱼市" fill="#e8c9bd" d="M500 575 L735 565 L875 585 C845 640 830 680 790 680 C700 670 690 740 580 710 C520 695 475 705 430 710 Z"/>
+            </g>
+            <path class="river" d="M565 75 C545 160 590 205 565 285 C540 365 625 405 680 450 C735 495 755 570 825 625"/>
+            <path class="river-shine" d="M565 85 C550 160 590 205 565 285 C540 365 625 405 680 450 C735 495 755 570 815 615"/>
+            <g aria-hidden="true">
+              <path class="mountain" d="M120 225 L185 105 L250 225 Z"/><path class="mountain" d="M195 240 L275 95 L350 240 Z"/><path class="mountain" d="M290 220 L345 125 L400 220 Z"/>
+              <path d="M157 155 L185 105 L213 155 L195 146 L183 157 L172 146 Z" fill="#fff8e8"/><path d="M242 150 L275 95 L308 150 L285 138 L273 151 L260 138 Z" fill="#fff8e8"/>
+              <g transform="translate(720 160)"><circle class="tree" cx="0" cy="0" r="20"/><circle class="tree" cx="35" cy="20" r="18"/><circle class="tree" cx="-25" cy="30" r="16"/><circle class="tree" cx="20" cy="55" r="20"/><circle class="tree" cx="65" cy="55" r="15"/></g>
+              <g transform="translate(190 525)"><circle class="tree" cx="0" cy="0" r="18"/><circle class="tree" cx="35" cy="10" r="15"/><circle class="tree" cx="-22" cy="30" r="15"/><circle class="tree" cx="20" cy="45" r="17"/></g>
+              <path d="M105 590 Q170 565 230 595 Q290 625 345 600" fill="none" stroke="#fff3cf" stroke-width="12" stroke-linecap="round"/>
+            </g>
+            <g aria-hidden="true">
+              <use href="#ringRoad" class="road-case"/><use href="#ringRoad" class="road"/>
+              <use href="#centralRoad" class="road-case"/><use href="#centralRoad" class="road"/>
+              <use href="#northRoad" class="road-case"/><use href="#northRoad" class="road"/>
+              <use href="#coastRoad" class="road-case"/><use href="#coastRoad" class="road"/>
+              <use href="#southRoad" class="road-case"/><use href="#southRoad" class="road"/>
+              <path class="road-small" d="M340 160 L460 330 M660 145 L630 300 M210 395 L340 480 M370 530 L330 650 M750 230 L850 280 M870 400 L1010 465 M520 630 L520 690"/>
+              <text class="road-name" x="390" y="391">鳕 鱼 大 道</text>
+              <text class="road-name" x="705" y="306" transform="rotate(35 705 306)">环 城 路</text>
+              <text class="road-name" x="882" y="477" transform="rotate(-52 882 477)">海 风 公 路</text>
+            </g>
+            <g aria-hidden="true">
+              <path class="rail" d="M250 465 C370 445 435 405 550 390 C690 370 805 350 950 390"/>
+              <circle class="rail-station" cx="310" cy="453" r="6"/><circle class="rail-station" cx="440" cy="410" r="6"/><circle class="rail-station" cx="585" cy="384" r="6"/><circle class="rail-station" cx="740" cy="363" r="6"/><circle class="rail-station" cx="900" cy="375" r="6"/>
+              <text class="map-label" x="680" y="345">🚋 鳕鱼有轨电车 1 号线</text>
+            </g>
+            <g aria-hidden="true">
+              <path class="pier" d="M980 400 L1080 420 L1074 438 L975 418 Z"/><path class="pier" d="M965 480 L1060 515 L1052 532 L958 497 Z"/>
+              <g transform="translate(950 570)"><path d="M0 18 L45 18 L37 30 L8 30 Z" fill="#e97855"/><path d="M20 16 L20 -18 L40 9 Z" fill="#fff8e8"/></g>
+              <g transform="translate(375 300)"><rect class="building" x="0" y="0" width="34" height="27" rx="4"/><rect class="building" x="43" y="-14" width="28" height="41" rx="4"/><rect class="building" x="80" y="5" width="40" height="22" rx="4"/></g>
+              <g transform="translate(610 465)"><rect class="building" x="0" y="0" width="35" height="30" rx="4"/><rect class="building" x="45" y="-10" width="31" height="40" rx="4"/><rect class="building" x="87" y="4" width="38" height="26" rx="4"/></g>
+              <g transform="translate(770 205)"><rect class="building" x="0" y="0" width="28" height="40" rx="4"/><rect class="building" x="38" y="12" width="38" height="28" rx="4"/><rect class="building" x="86" y="-7" width="30" height="47" rx="4"/></g>
+            </g>
+            <g aria-hidden="true">
+              <text class="district-label" x="270" y="270">盐焗山区</text><text class="district-sub" x="270" y="289">YANJU HILLS</text>
+              <text class="district-label" x="690" y="130">云尾新城</text><text class="district-sub" x="690" y="149">CLOUDTAIL</text>
+              <text class="district-label" x="555" y="500">鱼腹主城</text><text class="district-sub" x="555" y="519">DOWNTOWN</text>
+              <text class="district-label" x="935" y="335">鳕鳕港</text><text class="district-sub" x="935" y="354">XUEXUE PORT</text>
+              <text class="district-label" x="210" y="485">猫爪湾</text><text class="district-sub" x="210" y="504">PAW BAY</text>
+              <text class="district-label" x="665" y="640">月光鱼市</text><text class="district-sub" x="665" y="659">MOON MARKET</text>
+            </g>
+          </g>
+
+          <g id="city-naigai" data-city="naigai" transform="translate(630 110)">
+            <path class="city-land" data-city="naigai" fill="#e9e5c9" d="M30 160 C20 90 90 30 160 45 C220 0 300 35 340 55 C420 35 480 90 465 155 C500 220 440 295 360 280 C300 330 210 300 160 285 C80 310 20 250 30 160 Z"/>
+            <g clip-path="url(#naigaiClip)">
+              <rect class="district" data-city="naigai" data-district="浮云镇" x="0" y="0" width="175" height="340" fill="#dce5d4"/>
+              <rect class="district" data-city="naigai" data-district="奶泡原" x="175" y="0" width="165" height="340" fill="#f2e5c6"/>
+              <rect class="district" data-city="naigai" data-district="牧场高地" x="340" y="0" width="170" height="340" fill="#d5e2bd"/>
+              <path class="road-mini-case" d="M55 245 C150 190 250 205 445 120"/><path class="road-mini" d="M55 245 C150 190 250 205 445 120"/>
+              <path class="road-mini" d="M260 45 C250 130 285 210 315 295"/>
+              <path class="mountain" d="M55 150 L120 48 L185 150 Z"/><path class="mountain" d="M125 145 L195 35 L255 145 Z"/>
+              <path d="M96 85 L120 48 L145 85 L127 77 L117 88 L108 77 Z" fill="#fff"/><path d="M169 76 L195 35 L220 76 L200 68 L190 79 L182 67 Z" fill="#fff"/>
+              <circle class="tree" cx="385" cy="215" r="14"/><circle class="tree" cx="420" cy="230" r="12"/><circle class="tree" cx="355" cy="245" r="11"/>
+            </g>
+            <text class="mini-district-label" x="105" y="185">浮云镇</text><text class="mini-district-label" x="255" y="175">奶泡原</text><text class="mini-district-label" x="400" y="185">牧场高地</text>
+          </g>
+
+          <g id="city-shanhu" data-city="shanhu" transform="translate(1220 110)">
+            <path class="city-land" data-city="shanhu" fill="#f1d5b5" d="M35 150 C10 90 70 35 145 50 C200 10 270 30 315 60 C390 20 475 65 465 135 C505 200 450 260 390 255 C340 320 245 295 205 275 C120 320 35 260 55 205 Z"/>
+            <g clip-path="url(#shanhuClip)">
+              <rect class="district" data-city="shanhu" data-district="贝壳礁" x="0" y="0" width="180" height="340" fill="#efd0b9"/>
+              <rect class="district" data-city="shanhu" data-district="珊瑚湾" x="180" y="0" width="160" height="340" fill="#d7e4c8"/>
+              <rect class="district" data-city="shanhu" data-district="潮汐港" x="340" y="0" width="170" height="340" fill="#e9c2b2"/>
+              <path class="road-mini-case" d="M60 210 C165 150 300 180 450 95"/><path class="road-mini" d="M60 210 C165 150 300 180 450 95"/>
+              <path class="road-mini" d="M115 65 C190 140 220 220 250 300"/>
+              <path d="M70 265 Q140 240 205 268 T340 260" fill="none" stroke="#fff3cf" stroke-width="12" stroke-linecap="round"/>
+              <circle cx="380" cy="85" r="22" fill="#ef9c83"/><circle cx="410" cy="75" r="14" fill="#f3bd8e"/><circle cx="440" cy="95" r="18" fill="#d99ca8"/>
+            </g>
+            <path class="pier" d="M410 230 L495 265 L488 280 L402 245 Z"/>
+            <text class="mini-district-label" x="105" y="185">贝壳礁</text><text class="mini-district-label" x="260" y="180">珊瑚湾</text><text class="mini-district-label" x="405" y="190">潮汐港</text>
+          </g>
+
+          <g id="city-songguo" data-city="songguo" transform="translate(1810 110)">
+            <path class="city-land" data-city="songguo" fill="#cbd8af" d="M45 120 C60 40 145 25 200 55 C255 5 340 40 360 70 C440 45 485 120 455 170 C490 230 420 300 350 270 C290 320 210 285 170 270 C95 300 20 240 45 180 Z"/>
+            <g clip-path="url(#songguoClip)">
+              <rect class="district" data-city="songguo" data-district="松涛林" x="0" y="0" width="180" height="340" fill="#bfd0aa"/>
+              <rect class="district" data-city="songguo" data-district="橡果谷" x="180" y="0" width="165" height="340" fill="#d8d7ac"/>
+              <rect class="district" data-city="songguo" data-district="苔藓镇" x="345" y="0" width="165" height="340" fill="#c4d8ba"/>
+              <path class="rail" d="M40 245 C150 200 260 210 465 105"/>
+              <path class="road-mini" d="M95 60 C160 145 270 190 405 265"/>
+              <g><circle class="tree" cx="85" cy="95" r="19"/><circle class="tree" cx="130" cy="75" r="16"/><circle class="tree" cx="160" cy="125" r="18"/><circle class="tree" cx="360" cy="205" r="19"/><circle class="tree" cx="410" cy="185" r="15"/><circle class="tree" cx="300" cy="110" r="17"/></g>
+              <path d="M220 265 Q270 220 325 260" fill="none" stroke="#91ccd4" stroke-width="13" stroke-linecap="round"/>
+            </g>
+            <text class="mini-district-label" x="105" y="180">松涛林</text><text class="mini-district-label" x="260" y="175">橡果谷</text><text class="mini-district-label" x="405" y="180">苔藓镇</text>
+          </g>
+
+          <g id="city-xingsha" data-city="xingsha" transform="translate(40 640)">
+            <path class="city-land" data-city="xingsha" fill="#e8cf9f" d="M25 150 C35 75 115 40 175 60 C235 10 320 40 350 70 C430 45 480 105 460 170 C485 240 400 290 340 265 C280 315 195 280 160 265 C75 295 10 230 25 150 Z"/>
+            <g clip-path="url(#xingshaClip)">
+              <rect class="district" data-city="xingsha" data-district="星砂原" x="0" y="0" width="180" height="340" fill="#e7c994"/>
+              <rect class="district" data-city="xingsha" data-district="月牙绿洲" x="180" y="0" width="165" height="340" fill="#d9d5a5"/>
+              <rect class="district" data-city="xingsha" data-district="陨石谷" x="345" y="0" width="165" height="340" fill="#dfc0a0"/>
+              <path class="road-mini-case" d="M45 220 C155 170 295 205 455 115"/><path class="road-mini" d="M45 220 C155 170 295 205 455 115"/>
+              <path class="decor-line" d="M55 115 Q120 75 185 115 M275 265 Q340 220 410 255 M210 125 Q260 90 315 120"/>
+              <path d="M225 175 C240 135 300 130 320 170 C295 205 245 210 225 175 Z" fill="#91ccd4" stroke="#f8efd0" stroke-width="4"/>
+              <circle cx="395" cy="190" r="33" fill="#c69f87" stroke="#f4dcc0" stroke-width="5"/><circle cx="395" cy="190" r="19" fill="#b89380"/>
+              <text x="95" y="90" font-size="24" fill="#fff4ce">✦</text><text x="320" y="65" font-size="18" fill="#fff4ce">✦</text>
+            </g>
+            <text class="mini-district-label" x="100" y="180">星砂原</text><text class="mini-district-label" x="260" y="245">月牙绿洲</text><text class="mini-district-label" x="405" y="90">陨石谷</text>
+          </g>
+
+          <g id="city-fengling" data-city="fengling" transform="translate(630 640)">
+            <path class="city-land" data-city="fengling" fill="#d9ddb5" d="M40 135 C25 65 105 30 170 55 C225 15 300 35 345 65 C420 30 480 95 455 155 C490 220 430 285 360 260 C300 310 215 285 170 265 C90 300 20 235 40 175 Z"/>
+            <g clip-path="url(#fenglingClip)">
+              <rect class="district" data-city="fengling" data-district="铃兰坡" x="0" y="0" width="180" height="340" fill="#d1ddb5"/>
+              <rect class="district" data-city="fengling" data-district="回声谷" x="180" y="0" width="165" height="340" fill="#e6d8b5"/>
+              <rect class="district" data-city="fengling" data-district="风铃古镇" x="345" y="0" width="165" height="340" fill="#d9c6b3"/>
+              <path class="rail" d="M45 230 C150 170 300 210 455 100"/>
+              <path class="road-mini" d="M115 45 C170 125 275 175 390 270"/>
+              <path class="decor-line" d="M35 125 Q105 85 170 120 M30 150 Q100 110 175 145 M230 260 Q290 220 350 255 M245 280 Q305 240 365 272"/>
+              <path d="M350 70 L365 105 L335 105 Z M400 105 L415 140 L385 140 Z" fill="#e9b768" stroke="#fff4d9" stroke-width="3"/>
+              <circle cx="350" cy="111" r="4" fill="#e97855"/><circle cx="400" cy="146" r="4" fill="#e97855"/>
+            </g>
+            <text class="mini-district-label" x="100" y="185">铃兰坡</text><text class="mini-district-label" x="260" y="175">回声谷</text><text class="mini-district-label" x="405" y="195">风铃古镇</text>
+          </g>
+
+          <g id="city-mitao" data-city="mitao" transform="translate(1220 640)">
+            <path class="city-land" data-city="mitao" fill="#edceb7" d="M35 145 C20 70 100 30 165 55 C225 10 305 35 350 65 C425 35 480 95 460 160 C490 230 420 290 350 265 C285 315 205 285 160 265 C80 300 15 230 35 145 Z"/>
+            <g clip-path="url(#mitaoClip)">
+              <rect class="district" data-city="mitao" data-district="桃源坡" x="0" y="0" width="180" height="340" fill="#e6d2b4"/>
+              <rect class="district" data-city="mitao" data-district="花田镇" x="180" y="0" width="165" height="340" fill="#e6c5c1"/>
+              <rect class="district" data-city="mitao" data-district="蜜桃老街" x="345" y="0" width="165" height="340" fill="#edcfae"/>
+              <path class="road-mini-case" d="M45 220 C150 160 300 205 455 110"/><path class="road-mini" d="M45 220 C150 160 300 205 455 110"/>
+              <path class="rail" d="M95 45 C150 135 265 185 400 270"/>
+              <path d="M55 120 Q120 80 180 118 M210 265 Q280 220 345 260" fill="none" stroke="#fff0d5" stroke-width="9" stroke-linecap="round"/>
+              <g fill="#f39ca1" stroke="#fff1df" stroke-width="2"><circle cx="90" cy="85" r="13"/><circle cx="145" cy="130" r="12"/><circle cx="285" cy="120" r="14"/><circle cx="390" cy="205" r="13"/></g>
+              <g fill="#f8c35c"><circle cx="90" cy="85" r="4"/><circle cx="145" cy="130" r="4"/><circle cx="285" cy="120" r="4"/><circle cx="390" cy="205" r="4"/></g>
+            </g>
+            <text class="mini-district-label" x="100" y="185">桃源坡</text><text class="mini-district-label" x="260" y="175">花田镇</text><text class="mini-district-label" x="405" y="190">蜜桃老街</text>
+          </g>
+
+          <g id="city-moyu" data-city="moyu" transform="translate(1810 640)">
+            <path class="city-land" data-city="moyu" fill="#bac8bb" d="M30 155 C15 85 85 35 155 50 C215 5 295 40 345 65 C420 25 480 85 465 150 C495 220 430 290 360 265 C295 315 210 285 165 265 C85 300 15 240 30 155 Z"/>
+            <g clip-path="url(#moyuClip)">
+              <rect class="district" data-city="moyu" data-district="砚台谷" x="0" y="0" width="180" height="340" fill="#b8c8bd"/>
+              <rect class="district" data-city="moyu" data-district="青崖镇" x="180" y="0" width="165" height="340" fill="#c9cfb8"/>
+              <rect class="district" data-city="moyu" data-district="竹泉街" x="345" y="0" width="165" height="340" fill="#b4c7b3"/>
+              <path class="road-mini-case" d="M45 225 C150 170 300 205 455 105"/><path class="road-mini" d="M45 225 C150 170 300 205 455 105"/>
+              <path class="rail" d="M100 45 C165 130 280 185 405 270"/>
+              <path class="mountain" d="M40 155 L105 45 L170 155 Z M180 145 L250 35 L320 145 Z M315 150 L385 55 L450 150 Z"/>
+              <path d="M205 260 C225 210 285 190 330 225" fill="none" stroke="#91ccd4" stroke-width="12" stroke-linecap="round"/>
+              <g stroke="#e7e2bd" stroke-width="4"><path d="M90 190 L90 245 M110 180 L110 240 M390 180 L390 240 M410 170 L410 230"/></g>
+            </g>
+            <text class="mini-district-label" x="100" y="185">砚台谷</text><text class="mini-district-label" x="260" y="180">青崖镇</text><text class="mini-district-label" x="405" y="195">竹泉街</text>
+          </g>
+
+          <g id="city-qishui" data-city="qishui" transform="translate(460 1170)">
+            <path class="city-land" data-city="qishui" fill="#e7d6ad" d="M40 140 C25 70 95 30 165 55 C230 15 300 35 345 65 C425 30 480 100 455 160 C490 225 425 290 355 265 C290 315 210 280 165 265 C85 295 20 235 40 140 Z"/>
+            <g clip-path="url(#qishuiClip)">
+              <rect class="district" data-city="qishui" data-district="气泡乐园" x="0" y="0" width="180" height="340" fill="#e4d7ad"/>
+              <rect class="district" data-city="qishui" data-district="老厂区" x="180" y="0" width="165" height="340" fill="#d5d9ba"/>
+              <rect class="district" data-city="qishui" data-district="泡泡街" x="345" y="0" width="165" height="340" fill="#e6c9ae"/>
+              <path class="road-mini-case" d="M45 225 C150 170 300 205 455 105"/><path class="road-mini" d="M45 225 C150 170 300 205 455 105"/>
+              <path class="rail" d="M95 45 C160 135 275 185 405 270"/>
+              <circle cx="120" cy="120" r="48" fill="none" stroke="#e99877" stroke-width="6"/><circle cx="120" cy="120" r="7" fill="#e99877"/>
+              <path d="M120 72 L120 168 M72 120 L168 120 M86 86 L154 154 M154 86 L86 154" stroke="#e99877" stroke-width="3"/>
+              <g fill="none" stroke="#fff8df" stroke-width="3"><circle cx="260" cy="95" r="17"/><circle cx="300" cy="65" r="10"/><circle cx="385" cy="190" r="20"/><circle cx="420" cy="150" r="12"/></g>
+              <rect class="building" x="235" y="145" width="55" height="55" rx="5"/><rect class="building" x="300" y="160" width="38" height="40" rx="5"/>
+            </g>
+            <text class="mini-district-label" x="100" y="210">气泡乐园</text><text class="mini-district-label" x="260" y="235">老厂区</text><text class="mini-district-label" x="405" y="230">泡泡街</text>
+          </g>
+
+          <g id="city-dengying" data-city="dengying" transform="translate(1220 1170)">
+            <path class="city-land" data-city="dengying" fill="#dfc4ac" d="M30 150 C20 80 90 35 160 50 C220 10 300 35 345 65 C425 35 480 90 465 155 C495 225 430 290 360 265 C295 315 215 285 165 265 C85 300 15 235 30 150 Z"/>
+            <g clip-path="url(#dengyingClip)">
+              <rect class="district" data-city="dengying" data-district="灯影河" x="0" y="0" width="180" height="340" fill="#dfc1a8"/>
+              <rect class="district" data-city="dengying" data-district="灯会坊" x="180" y="0" width="165" height="340" fill="#e6cfaa"/>
+              <rect class="district" data-city="dengying" data-district="花船埠" x="345" y="0" width="165" height="340" fill="#d9bdb0"/>
+              <path d="M-10 190 C100 125 190 250 300 180 C370 135 430 155 510 110" fill="none" stroke="#8fc6cf" stroke-width="28" stroke-linecap="round"/>
+              <path class="road-mini" d="M45 95 C150 145 300 125 450 235"/>
+              <path class="road-mini" d="M100 30 C160 130 260 210 385 285"/>
+              <g fill="#ed9b63" stroke="#fff0c9" stroke-width="2"><circle cx="90" cy="95" r="12"/><circle cx="145" cy="75" r="10"/><circle cx="270" cy="115" r="13"/><circle cx="395" cy="220" r="12"/></g>
+              <path d="M235 205 Q260 185 285 205 L275 220 L245 220 Z" fill="#fff0d5" stroke="#b89470" stroke-width="3"/>
+            </g>
+            <text class="mini-district-label" x="100" y="235">灯影河</text><text class="mini-district-label" x="260" y="75">灯会坊</text><text class="mini-district-label" x="405" y="185">花船埠</text>
+          </g>
+
+          <g id="routeLayer"></g>
+          <g id="markers"></g>
+        </g>
+      </svg>
+
+      <div class="map-badge"><span class="live-dot"></span><span id="mapStatus">十城全景 · 72 个地标自由探索</span></div>
+      <div class="map-actions">
+        <button class="map-action" id="tourBtn">🧭 <span>生成漫游</span></button>
+        <button class="map-action" id="labelsToggle" title="显示或隐藏地标名称">🏷️ <span>地标名称</span></button>
+        <button class="map-action" id="resetView">⌂ <span>全省全景</span></button>
+      </div>
+
+      <div class="detail" id="detailCard" aria-live="polite">
+        <button class="detail-close" id="detailClose" aria-label="关闭详情">✕</button>
+        <div class="detail-hero" id="detailIcon">🐟</div>
+        <div class="detail-kicker" id="detailKicker">PROVINCE GUIDE</div>
+        <h3 id="detailName">咸鱼省</h3>
+        <p class="detail-desc" id="detailDesc"></p>
+        <div class="detail-info">
+          <div class="info-row"><span id="detailMetaLabel">所在城市</span><strong id="detailDistrict"></strong></div>
+          <div class="info-row"><span>推荐时段</span><strong id="detailTime"></strong></div>
+          <div class="info-row"><span>猫咪贴士</span><strong id="detailTip"></strong></div>
+        </div>
+        <div class="route-info" id="routeInfo"></div>
+        <div class="detail-buttons" id="placeButtons">
+          <button class="primary-btn" id="routeBtn">🐾 规划猫步路线</button>
+          <button class="secondary-btn" id="saveBtn">☆ 收藏</button>
+          <button class="secondary-btn" id="copyPlaceBtn" title="复制地点信息">复制</button>
+        </div>
+        <div class="detail-buttons" id="cityButtons">
+          <button class="primary-btn" id="cityTourBtn">🧭 生成城市漫游</button>
+          <button class="secondary-btn" id="cityRandomBtn">随机探索</button>
+        </div>
+        <div class="detail-buttons" id="tourButtons">
+          <button class="primary-btn" id="copyTourBtn">复制漫游行程</button>
+          <button class="secondary-btn" id="clearTourBtn">清除路线</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-title">咸鱼省图例</div>
+        <div class="legend-items">
+          <span class="legend-item"><i class="legend-dot" style="background:#e97855"></i>景点</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#e5ad4d"></i>美食</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#638f9e"></i>交通</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#73a784"></i>生活</span>
+        </div>
+        <div class="scale"><span class="scale-line"></span><span>幻想比例尺 · 2 喵公里</span></div>
+      </div>
+      <div class="zoom-box">
+        <button id="zoomIn" aria-label="放大地图">＋</button>
+        <button class="zoom-value" id="zoomValue" title="回到全省全景">100%</button>
+        <button id="zoomOut" aria-label="缩小地图">－</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </section>
+  </main>
+
+  <footer class="statusbar"><span><strong>操作提示</strong>　拖拽移动 · 滚轮缩放 · 点击城市切换 · 点击城区筛选 · 双击地图放大</span><span>小猫猫国咸鱼省 · 十城 72 个地标 · 纯幻想地图</span></footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const cities = [
+    { id:'xueyu', name:'鳕鱼市', icon:'🐟', ox:40, oy:110, scale:.48, cx:328, cy:302, zoom:2.05, weatherIcon:'🌤️', weather:'海风 22℃ · 宜出门遛弯', time:'建议 2—3 天', tip:'有轨电车能串联大部分旧城地标', desc:'咸鱼省省会，也是十城铁路与渡轮网络的中心。山城、老城、港湾和夜市挤在同一片海岸，最适合作为十城旅行的第一站。', gateway:'station', highlight:'clock', tour:['station','museum','clock','nightmarket','beach'] },
+    { id:'naigai', name:'奶盖市', icon:'🏔️', ox:630, oy:110, scale:1, cx:880, cy:280, zoom:2.2, weatherIcon:'⛅', weather:'山间 16℃ · 云朵较厚', time:'清晨至午后', tip:'雪山温差大，带一件防猫毛静电外套', desc:'建在高山牧场上的云朵城市。雪山、缆车、温泉与芝士牧场由一条景观公路串联，空气里总有淡淡的奶香。', gateway:'cloudCable', highlight:'milkSnow', tour:['cloudCable','milkSnow','caramelTea','milkSpa'] },
+    { id:'shanhu', name:'珊瑚角市', icon:'🪸', ox:1220, oy:110, scale:1, cx:1470, cy:280, zoom:2.2, weatherIcon:'🌊', weather:'海湾 25℃ · 适合浮潜', time:'晴朗上午与黄昏', tip:'浮潜不要触碰珊瑚，贝壳只拍照不带走', desc:'由珊瑚湾、贝壳礁和潮汐港组成的海岛城市。水下穹顶、彩虹浅滩与贝壳剧场，让每一次转弯都像翻开海洋绘本。', gateway:'coralPort', highlight:'coralAquarium', tour:['coralPort','coralAquarium','rainbowSnorkel','coconutIce'] },
+    { id:'songguo', name:'松果市', icon:'🌲', ox:1810, oy:110, scale:1, cx:2060, cy:280, zoom:2.2, weatherIcon:'🌲', weather:'林间 19℃ · 松香微风', time:'雨后清晨最佳', tip:'林间步道请沿松果路标前进', desc:'藏在原始松林里的手作之城。森林铁路穿过苔藓镇，树冠步道连接古老松塔，入夜后萤火虫负责照亮归途。', gateway:'pineRail', highlight:'pineTower', tour:['pineRail','pineTower','canopyWalk','hazelPancake'] },
+    { id:'xingsha', name:'星砂市', icon:'🔭', ox:40, oy:640, scale:1, cx:290, cy:810, zoom:2.2, weatherIcon:'✨', weather:'夜空 21℃ · 观星指数极佳', time:'日落后至午夜', tip:'沙漠昼夜温差明显，观星记得带热饮', desc:'沙丘会在月光下泛出银色星辉的沙漠城市。白天乘沙舟寻找月牙绿洲，夜晚到天文台等待一场准时赴约的流星雨。', gateway:'sandboatStation', highlight:'starObservatory', tour:['sandboatStation','crescentOasis','starObservatory','galaxyMarket'] },
+    { id:'fengling', name:'风铃市', icon:'🎐', ox:630, oy:640, scale:1, cx:880, cy:810, zoom:2.2, weatherIcon:'🎐', weather:'谷地 20℃ · 风向清脆', time:'傍晚微风时', tip:'古镇回声很多，说话不必太大声', desc:'梯田沿铃兰坡层层展开，古镇屋檐挂着上千只风铃。这里没有吵闹的钟声，城市用风声、书页和茶香计算时间。', gateway:'fenglingStation', highlight:'thousandBells', tour:['fenglingStation','windCorridor','thousandBells','bellTea'] },
+    { id:'mitao', name:'蜜桃市', icon:'🍑', ox:1220, oy:640, scale:1, cx:1470, cy:810, zoom:2.2, weatherIcon:'🌸', weather:'花田 23℃ · 桃香晴朗', time:'花季与成熟季最佳', tip:'果园采摘请先在入口领取小竹篮', desc:'桃花、果园和花田铺成的甜美城市。小火车穿过蜜桃老街，果酱课堂与蝴蝶花房让每个季节都有新的颜色。', gateway:'peachRail', highlight:'peachOrchard', tour:['peachRail','peachOrchard','blossomTower','peachPreserve'] },
+    { id:'moyu', name:'墨玉市', icon:'📚', ox:1810, oy:640, scale:1, cx:2060, cy:810, zoom:2.2, weatherIcon:'🌫️', weather:'峡谷 17℃ · 山间薄雾', time:'清晨与雨后', tip:'峡谷石阶较多，穿防滑鞋更稳妥', desc:'青色峡谷环抱的书香山城。书院、砚台工坊和悬崖藏书洞散落在竹林间，是一座适合慢读与远足的城市。', gateway:'jadeStation', highlight:'inkAcademy', tour:['jadeStation','jadeCanyon','inkAcademy','bambooNoodle'] },
+    { id:'qishui', name:'汽水市', icon:'🎡', ox:460, oy:1170, scale:1, cx:710, cy:1340, zoom:2.2, weatherIcon:'🫧', weather:'园区 24℃ · 欢乐气泡充足', time:'午后至夜间', tip:'热门游乐项目可先领取分时券', desc:'由老汽水工厂改造而成的欢乐城市。泡泡轻轨串起博物工厂、摩天轮和游戏厅，连街灯都是汽水瓶盖的形状。', gateway:'bubbleMetro', highlight:'bubbleWheel', tour:['bubbleMetro','sodaFactory','bubbleWheel','orangeSoda'] },
+    { id:'dengying', name:'灯影市', icon:'🏮', ox:1220, oy:1170, scale:1, cx:1470, cy:1340, zoom:2.2, weatherIcon:'🏮', weather:'河畔 21℃ · 宜坐夜航船', time:'黄昏至午夜', tip:'灯会周末客流较大，建议乘运河船出行', desc:'运河穿城而过的灯会之城。千灯水门、河影戏台与夜航画舫把倒影连成一片，入夜后整座城市像浮在水上的灯。', gateway:'lanternDock', highlight:'thousandLantern', tour:['lanternDock','thousandLantern','lanternMuseum','sesameCake'] }
+  ];
+  const cityById = Object.fromEntries(cities.map(c => [c.id, c]));
+
+  const places = [
+    { id:'clock', city:'xueyu', name:'鳕鱼大钟楼', cat:'sights', catName:'城市地标', icon:'🕰️', district:'鱼腹主城', x:550, y:365, time:'09:00—21:00', tip:'整点会响起《咸鱼进行曲》', desc:'鳕鱼市最古老的城市钟楼，铜色鱼尾指针每转一圈，就为全城猫咪记下一段悠闲时光。顶层观景台可以俯瞰鱼腹主城。' },
+    { id:'museum', city:'xueyu', name:'咸鱼博物馆', cat:'sights', catName:'文化景点', icon:'🏛️', district:'盐焗山区', x:405, y:205, time:'10:00—18:00 · 周一闭馆', tip:'地下一层有会说话的咸鱼化石', desc:'收藏咸鱼省三千年腌制史与航海文物。镇馆之宝是一条号称“永远不会过期”的传说咸鱼，至今没有猫敢尝。' },
+    { id:'park', city:'xueyu', name:'猫薄荷森林公园', cat:'sights', catName:'自然景点', icon:'🌿', district:'云尾新城', x:730, y:205, time:'全天开放', tip:'请自备野餐垫与防打滚外套', desc:'种满猫薄荷、木天蓼与银色藤蔓的城市森林。沿着云尾步道慢慢走，有机会遇见正在练习打招呼的山雀。' },
+    { id:'beach', city:'xueyu', name:'猫爪湾海滩', cat:'sights', catName:'滨海景点', icon:'🏖️', district:'猫爪湾', x:190, y:585, time:'日落前后最佳', tip:'每周六有沙滩肉垫印比赛', desc:'细腻金沙自然形成巨大的猫爪轮廓，是鳕鱼市看日落的首选。退潮后还能捡到印着小鱼纹路的彩色贝壳。' },
+    { id:'lighthouse', city:'xueyu', name:'鳕鳕港灯塔', cat:'sights', catName:'滨海地标', icon:'🗼', district:'鳕鳕港', x:1000, y:455, time:'08:30—20:30', tip:'登塔需走 88 级螺旋台阶', desc:'红白相间的鱼尾灯塔守护着鳕鱼海东岸。入夜后，灯光会按“两短一长”的喵语节奏向归航渔船问好。' },
+    { id:'nightmarket', city:'xueyu', name:'月光鱼丸夜市', cat:'food', catName:'夜市美食', icon:'🍢', district:'月光鱼市', x:675, y:595, time:'17:00—次日 01:00', tip:'招牌：会爆汁的月亮鱼丸', desc:'三百盏鱼形灯笼照亮的深夜食堂。鱼丸、烤鱿鱼、猫爪布丁沿街排开，建议空着肚子来，扶着城门回去。' },
+    { id:'grill', city:'xueyu', name:'盐焗烤鱼老店', cat:'food', catName:'特色美食', icon:'🐟', district:'盐焗山区', x:260, y:300, time:'11:00—22:00', tip:'每日限量 99 条山泉鳕鱼', desc:'藏在山路口的百年老店，以盐焗慢烤锁住鱼肉鲜味。老板坚持只用山泉水与七种香草，微辣口味最受本地猫欢迎。' },
+    { id:'dessert', city:'xueyu', name:'云朵鱼形烧', cat:'food', catName:'甜品小铺', icon:'🥯', district:'鱼腹主城', x:705, y:465, time:'10:30—20:00', tip:'红豆与奶黄双拼最受欢迎', desc:'把鱼形烧烤得像云朵一样蓬松的小铺。现做现卖，窗口总排着一支由附近学生与下班猫组成的长队。' },
+    { id:'station', city:'xueyu', name:'鳕鱼中央车站', cat:'transit', catName:'铁路枢纽', icon:'🚉', district:'鱼腹主城', x:440, y:410, time:'首班 05:30 · 末班 23:40', tip:'2 号站台可换乘咸鱼省环线', desc:'通往咸鱼省各地的城市门户，拱形玻璃穹顶下悬挂着一条巨大的木制鳕鱼。所有猫步路线都从这里出发。' },
+    { id:'airport', city:'xueyu', name:'云尾国际机场', cat:'transit', catName:'航空枢纽', icon:'✈️', district:'云尾新城', x:855, y:215, time:'航站楼 24 小时开放', tip:'观景台能看到飞机穿过云尾山脊', desc:'小猫猫国东海岸的重要空港，屋顶形似一条舒展的飞鱼。机场快线与有轨电车 1 号线可直达主城。' },
+    { id:'ferry', city:'xueyu', name:'猫爪湾渡轮码头', cat:'transit', catName:'水上交通', icon:'⛴️', district:'猫爪湾', x:330, y:610, time:'06:30—22:30 · 每 20 分钟一班', tip:'二层露天座位海风较大', desc:'连接猫爪湾与鳕鱼海离岛的蓝色渡轮码头。航程中常能看到飞鱼跃出水面，是市内最有度假感的通勤方式。' },
+    { id:'library', city:'xueyu', name:'鳕鱼市图书馆', cat:'life', catName:'公共文化', icon:'📚', district:'鱼腹主城', x:385, y:480, time:'09:00—22:00', tip:'三层靠窗座位适合安静发呆', desc:'一座像摊开书本的白色建筑，馆藏包括《咸鱼省志》与全城最完整的漫画。馆内禁止大声呼噜，但允许小声翻页。' },
+    { id:'hospital', city:'xueyu', name:'毛毛市立医院', cat:'life', catName:'公共服务', icon:'🏥', district:'云尾新城', x:790, y:285, time:'急诊 24 小时', tip:'健康猫也可来测测今日好心情', desc:'提供全科诊疗、尾巴护理与心理健康服务的现代医院。候诊区种满舒缓植物，导诊员是一群佩戴蓝围巾的治愈猫。' },
+    { id:'post', city:'xueyu', name:'海风邮局', cat:'life', catName:'城市服务', icon:'📮', district:'鳕鳕港', x:900, y:520, time:'08:30—18:30', tip:'可以寄出盖有鱼鳞邮戳的明信片', desc:'靠近防波堤的薄荷绿色小邮局。把明信片投进鱼嘴邮筒，海风邮差会在下一次涨潮前将它送往小猫猫国各地。' },
+    { id:'opera', city:'xueyu', name:'鱼尾歌剧院', cat:'sights', catName:'表演艺术', icon:'🎭', district:'鱼腹主城', x:790, y:535, time:'演出日 10:00—22:00', tip:'每月首场演出有猫咪合唱彩蛋', desc:'屋顶像两条相对跃起的鱼尾，厅内以卓越的声学设计闻名。即使不看演出，也值得来听一次整点的穹顶回声示范。' },
+    { id:'bayAquarium', city:'xueyu', name:'喵喵海洋馆', cat:'sights', catName:'亲子景点', icon:'🐋', district:'鳕鳕港', x:1020, y:565, time:'09:30—19:00', tip:'每天 15:00 有飞鱼科普秀', desc:'建在旧船坞里的海洋馆，一条透明水下走廊穿过人工礁湖。这里的讲解员坚持认为，每一条鱼都记得游客的脸。' },
+    { id:'burger', city:'xueyu', name:'飞鱼汉堡研究所', cat:'food', catName:'创意美食', icon:'🍔', district:'云尾新城', x:625, y:205, time:'11:00—21:30', tip:'限定云朵面包每天下午出炉', desc:'把汉堡当成航空工程来研究的餐厅。云朵面包、飞鱼排与七层蔬菜塔按精确顺序组装，菜单背面还印着一张可爱设计图。' },
+    { id:'catCafe', city:'xueyu', name:'慢慢猫咖', cat:'life', catName:'休闲空间', icon:'☕', district:'月光鱼市', x:520, y:640, time:'10:00—23:00', tip:'进店后请把语速也调到慢速', desc:'只供应手冲咖啡、热牛奶和足够长的发呆时间。窗边有十二张摇椅，店里没有时钟，只有一只睡得很香的店猫。' },
+
+    { id:'milkSnow', city:'naigai', name:'奶盖雪山观景台', cat:'sights', catName:'自然地标', icon:'🏔️', district:'浮云镇', x:120, y:105, time:'06:30—18:00', tip:'日出前半小时能看到云海翻面', desc:'悬浮在雪山脊线上的木质观景台，脚下云海像一层厚实奶盖。晴天可以望见鳕鱼市的海岸线。' },
+    { id:'cloudCable', city:'naigai', name:'云朵缆车', cat:'transit', catName:'山地交通', icon:'🚡', district:'奶泡原', x:260, y:80, time:'07:00—19:00', tip:'右侧车厢更适合拍雪山全景', desc:'连接浮云镇与牧场高地的空中交通线。透明车厢穿过低云时会轻轻晃动，像一杯刚摇匀的奶茶。' },
+    { id:'cheeseRanch', city:'naigai', name:'芝士牧场', cat:'sights', catName:'牧场体验', icon:'🧀', district:'牧场高地', x:390, y:135, time:'09:00—17:30', tip:'可以预约制作猫爪形状奶酪', desc:'一座坚持传统熟成工艺的高山牧场。参观窖藏室、给奶牛梳理毛发，再把当天现做的芝士带上野餐桌。' },
+    { id:'milkSpa', city:'naigai', name:'奶泡温泉', cat:'life', catName:'温泉疗愈', icon:'♨️', district:'浮云镇', x:140, y:245, time:'10:00—23:00', tip:'先冲淋再入池，猫毛也要彻底擦干', desc:'乳白色地热泉水富含幻想矿物质，露天池正对着浮云谷。冬季飘雪时，水面会升起柔软的白色雾气。' },
+    { id:'caramelTea', city:'naigai', name:'焦糖奶茶工坊', cat:'food', catName:'特色饮品', icon:'🧋', district:'奶泡原', x:280, y:225, time:'10:00—21:00', tip:'半糖焦糖配高山鲜奶最经典', desc:'用牧场鲜奶与山泉煮茶的小工坊。客人可以亲手炒焦糖、摇奶茶，最后在杯盖印上自己的猫爪编号。' },
+    { id:'herderMarket', city:'naigai', name:'牧民手作集市', cat:'life', catName:'特色集市', icon:'🧶', district:'牧场高地', x:400, y:255, time:'周末 09:00—16:00', tip:'手织围巾可以现场绣上名字', desc:'牧场居民每逢周末摆出的山间集市，出售羊毛毡、木雕铃铛和香草盐。所有摊位都接受以一个好故事换取折扣。' },
+
+    { id:'coralAquarium', city:'shanhu', name:'珊瑚穹顶水族馆', cat:'sights', catName:'海洋地标', icon:'🐠', district:'贝壳礁', x:130, y:115, time:'09:00—19:30', tip:'整点潜水员会在穹顶下挥手', desc:'半沉入浅海的透明穹顶水族馆，珊瑚与热带鱼就在头顶游动。馆内展签全部由海洋生物亲自“审核”。' },
+    { id:'rainbowSnorkel', city:'shanhu', name:'彩虹浮潜湾', cat:'sights', catName:'海上体验', icon:'🤿', district:'珊瑚湾', x:290, y:90, time:'08:00—17:00 · 视海况开放', tip:'新手可选择有教练的平静浅滩', desc:'七种颜色的珊瑚沿天然浅滩铺展，水下能见度常年保持优秀。浮潜路线以浮球标记，不会打扰深海居民。' },
+    { id:'tideLighthouse', city:'shanhu', name:'潮汐灯塔', cat:'sights', catName:'滨海地标', icon:'🗼', district:'潮汐港', x:405, y:125, time:'08:30—20:00', tip:'涨潮时通往灯塔的石桥会消失', desc:'建在珊瑚礁尽头的蓝白灯塔，会根据潮位调整灯光角度。塔顶刻着十城水手留下的平安祝语。' },
+    { id:'coconutIce', city:'shanhu', name:'椰子冰室', cat:'food', catName:'海岛甜品', icon:'🥥', district:'贝壳礁', x:170, y:245, time:'10:30—22:00', tip:'椰子冰加一勺海盐焦糖更出色', desc:'只用当天开口椰子制作冰品的小店。招牌椰子冰装在半个椰壳里，配一片烤得酥脆的珊瑚饼干。' },
+    { id:'coralPort', city:'shanhu', name:'珊瑚角码头', cat:'transit', catName:'水上交通', icon:'⛴️', district:'潮汐港', x:315, y:235, time:'06:00—23:00', tip:'蓝海豚渡轮在每层都有观海座', desc:'十城蓝海豚渡轮的东部终点，也是跳岛小船的集散地。候船大厅的穹顶会随着潮汐播放不同的海浪声。' },
+    { id:'shellTheatre', city:'shanhu', name:'贝壳剧场', cat:'life', catName:'公共文化', icon:'🐚', district:'潮汐港', x:405, y:250, time:'演出日 10:00—21:30', tip:'露天场次记得带一条薄毯', desc:'依天然贝壳地形建造的露天剧场，海浪是最稳定的背景乐。每周五上演十城居民共同创作的海洋故事。' },
+
+    { id:'pineTower', city:'songguo', name:'千年松果塔', cat:'sights', catName:'森林地标', icon:'🌲', district:'松涛林', x:125, y:105, time:'08:00—18:00', tip:'塔顶的风向标是一枚金色松果', desc:'围绕一棵千年古松搭建的螺旋木塔，没有用一根铁钉。登上塔顶，能看见松涛像绿色海浪一样掠过山谷。' },
+    { id:'canopyWalk', city:'songguo', name:'森林树冠步道', cat:'sights', catName:'自然步道', icon:'🌿', district:'橡果谷', x:280, y:75, time:'07:30—17:30', tip:'雨后木板较滑，请慢慢走', desc:'全长两喵公里的高架步道穿过层层树冠，沿途设有鸟类观察窗与森林气味站，适合安静散步。' },
+    { id:'hazelPancake', city:'songguo', name:'榛果松饼屋', cat:'food', catName:'森林美食', icon:'🥞', district:'苔藓镇', x:395, y:130, time:'08:30—19:00', tip:'蜂蜜与榛果酱可以各要一份', desc:'木屋窗口总是飘出松饼香。榛果来自隔壁橡果谷，蜂蜜则来自屋顶花园，甜味温柔得恰到好处。' },
+    { id:'pineRail', city:'songguo', name:'松果森林铁路', cat:'transit', catName:'观光铁路', icon:'🚂', district:'松涛林', x:110, y:235, time:'首班 07:00 · 末班 20:00', tip:'末节车厢有一段开放式观景台', desc:'窄轨小火车沿松林与溪流缓慢前行，连接十城环线和苔藓镇。车票是一枚可重复使用的木制松果牌。' },
+    { id:'woodVillage', city:'songguo', name:'木工手作村', cat:'life', catName:'手作体验', icon:'🪵', district:'橡果谷', x:270, y:225, time:'09:00—18:00 · 周二休息', tip:'小班木工课建议提前预约', desc:'十几间木工坊组成的森林村落，可以学习制作风铃、勺子和小猫木偶。刨花香比任何招牌都更能指路。' },
+    { id:'fireflyStation', city:'songguo', name:'萤火虫观察站', cat:'sights', catName:'夜间体验', icon:'✨', district:'苔藓镇', x:390, y:245, time:'夏季 19:00—22:00', tip:'请关闭闪光灯，也别大声呼噜', desc:'位于湿地边缘的暗夜观察站，夏季能看到成群萤火虫沿溪流飞舞。向导只用红光手电，为夜晚保留完整黑暗。' },
+
+    { id:'starObservatory', city:'xingsha', name:'星砂天文台', cat:'sights', catName:'观星地标', icon:'🔭', district:'星砂原', x:120, y:110, time:'14:00—次日 01:00', tip:'每月新月前后有公众观星夜', desc:'白色穹顶立在星砂原最高处，拥有咸鱼省最大的幻想望远镜。天气好时，连银河里的鱼形星云都清晰可见。' },
+    { id:'crescentOasis', city:'xingsha', name:'月牙绿洲', cat:'sights', catName:'自然景点', icon:'🌙', district:'月牙绿洲', x:285, y:85, time:'全天开放', tip:'日出时湖水会变成淡金色', desc:'一弯天然湖泊被棕榈与银色草丛环绕，形状酷似新月。湖心有一座只容得下三只猫的小岛。' },
+    { id:'meteorDunes', city:'xingsha', name:'流星沙丘', cat:'sights', catName:'沙漠体验', icon:'🏜️', district:'陨石谷', x:400, y:135, time:'16:00—21:00', tip:'滑沙板可在入口免费借用', desc:'沙粒含有一种会在夜晚反光的幻想矿物，滑沙时会留下短暂的流星轨迹，是星砂市最闪亮的游乐场。' },
+    { id:'galaxyMarket', city:'xingsha', name:'银河夜市', cat:'food', catName:'夜市美食', icon:'🌮', district:'星砂原', x:115, y:240, time:'18:00—次日 00:30', tip:'星砂烤肉卷配薄荷酸奶最解腻', desc:'沿旧商路展开的夜市，摊位灯串像一条落地的银河。烤肉卷、星球糖与冰薄荷茶是公认的观星三件套。' },
+    { id:'sandboatStation', city:'xingsha', name:'沙舟车站', cat:'transit', catName:'沙漠交通', icon:'🚞', district:'月牙绿洲', x:275, y:220, time:'06:30—22:30', tip:'靠窗座位能看到沙舟扬起的星尘', desc:'装有宽大风帆与低压履带的沙舟从这里出发，连接天文台、绿洲和陨石谷，也是十城环线的特色换乘站。' },
+    { id:'craterCamp', city:'xingsha', name:'陨石坑营地', cat:'life', catName:'露营体验', icon:'⛺', district:'陨石谷', x:395, y:240, time:'入住 14:00 · 退营 12:00', tip:'营地提供无光害观星帐篷', desc:'围绕古老陨石坑建造的低碳营地，帐篷配备星空顶与热饮包。夜间灯光会自动调暗，只留下脚下的引路星。' },
+
+    { id:'thousandBells', city:'fengling', name:'千铃塔', cat:'sights', catName:'城市地标', icon:'🎐', district:'铃兰坡', x:125, y:105, time:'08:00—20:00', tip:'不同楼层的风铃音高各不相同', desc:'七层木塔悬挂着一千只手工风铃，风穿过时会奏出自然和弦。塔顶能俯瞰铃兰坡的全部梯田。' },
+    { id:'windCorridor', city:'fengling', name:'风之回廊', cat:'sights', catName:'建筑景观', icon:'🌬️', district:'回声谷', x:285, y:80, time:'全天开放', tip:'轻声说话也能听见有趣回声', desc:'沿山脊修建的弧形回廊，柱间挂着长短不一的空竹管。每当山谷起风，这里就变成一座露天乐器。' },
+    { id:'lilyTerrace', city:'fengling', name:'铃兰梯田', cat:'sights', catName:'田园风光', icon:'🌾', district:'风铃古镇', x:400, y:125, time:'清晨与傍晚最佳', tip:'请沿田埂步道行走，不要踩进田里', desc:'种植铃兰与香草的山坡梯田，四季呈现不同色带。灌溉水渠上还架着迷你的水力风铃。' },
+    { id:'bellTea', city:'fengling', name:'风铃酥茶铺', cat:'food', catName:'传统茶点', icon:'🍵', district:'铃兰坡', x:120, y:235, time:'09:00—20:30', tip:'桂花风铃酥配烘焙大麦茶', desc:'三代猫共同经营的茶铺，招牌风铃酥入口会发出轻微脆响。窗边的位置能听见千铃塔最清晰的和声。' },
+    { id:'fenglingStation', city:'fengling', name:'风铃古镇车站', cat:'transit', catName:'铁路枢纽', icon:'🚉', district:'回声谷', x:275, y:215, time:'首班 06:00 · 末班 22:40', tip:'站台尽头有一条直通古镇的石板路', desc:'木屋式车站藏在回声谷入口，列车进站不鸣笛，而是由站台上的一排铜铃报站。' },
+    { id:'echoBookstore', city:'fengling', name:'回声书局', cat:'life', catName:'独立书店', icon:'📖', district:'风铃古镇', x:395, y:235, time:'10:00—22:00', tip:'地下阅读室收藏十城旅行手账', desc:'由旧粮仓改造的书局，书架沿圆形谷仓墙面展开。读者可以把旅行短笺留在回声墙，等待下一位陌生人回应。' },
+
+    { id:'peachOrchard', city:'mitao', name:'蜜桃古桃园', cat:'sights', catName:'田园地标', icon:'🍑', district:'桃源坡', x:120, y:105, time:'08:00—18:00', tip:'成熟季可预约一小篮采摘体验', desc:'一片种着百年桃树的古果园，春天看花，夏天摘果。园中央的老桃树被十城居民称作“甜蜜议事厅”。' },
+    { id:'blossomTower', city:'mitao', name:'花海瞭望塔', cat:'sights', catName:'观景地标', icon:'🌸', district:'花田镇', x:280, y:80, time:'07:30—19:00', tip:'花季清晨游客最少', desc:'站在螺旋花田中央的浅粉色瞭望塔，顶层能辨认出花田拼成的十城纹章，每季图案都会变化。' },
+    { id:'peachPreserve', city:'mitao', name:'蜜桃蜜饯铺', cat:'food', catName:'特色甜品', icon:'🍯', district:'蜜桃老街', x:400, y:130, time:'09:30—20:00', tip:'桂花蜜桃蜜饯最适合配淡茶', desc:'用古法慢渍蜜桃的小店，玻璃罐在墙边排成渐变色。客人可以试吃三种甜度，再决定带哪一罐回家。' },
+    { id:'peachRail', city:'mitao', name:'蜜桃小火车', cat:'transit', catName:'观光铁路', icon:'🚂', district:'蜜桃老街', x:110, y:235, time:'07:30—20:30', tip:'花季加开透明顶观景车厢', desc:'蜜桃色小火车连接果园、花田与老街，车窗放低时能闻到一路花香，也是十城环线上最甜的一站。' },
+    { id:'jamSchool', city:'mitao', name:'果酱课堂', cat:'life', catName:'手作体验', icon:'🥣', district:'桃源坡', x:275, y:220, time:'10:00—17:00 · 需预约', tip:'自己做的果酱可以贴专属标签', desc:'由果园玻璃温室改造的料理教室，从挑果、熬煮到封罐都由客人亲手完成，配方卡可以带回家。' },
+    { id:'butterflyGarden', city:'mitao', name:'蝴蝶花房', cat:'life', catName:'自然教育', icon:'🦋', district:'花田镇', x:395, y:240, time:'09:00—17:30', tip:'穿浅色衣服更容易吸引蝴蝶停留', desc:'恒温花房里种植着十城蜜源植物，蝴蝶在花间自由飞行。出口处有观察幼虫与蛹的安静科普区。' },
+
+    { id:'inkAcademy', city:'moyu', name:'墨玉书院', cat:'sights', catName:'文化地标', icon:'📚', district:'砚台谷', x:125, y:105, time:'08:30—18:00', tip:'午后有免费的十城方志导读', desc:'依山而建的古老书院，黑色屋瓦在阳光下泛出温润玉色。院内收藏十城方志，也保留开放抄书房。' },
+    { id:'jadeCanyon', city:'moyu', name:'墨玉大峡谷', cat:'sights', catName:'自然地标', icon:'⛰️', district:'青崖镇', x:285, y:80, time:'07:00—17:30', tip:'雨后瀑布最壮观，注意步道提示', desc:'深青色岩壁夹着一条清澈溪流，栈道沿峡谷缓慢下降。雾气升起时，整片山谷像一块被水磨亮的墨玉。' },
+    { id:'inkstoneWorkshop', city:'moyu', name:'砚台工坊', cat:'life', catName:'非遗手作', icon:'🖌️', district:'砚台谷', x:400, y:130, time:'09:00—17:00 · 周三休息', tip:'可体验最简单的砚台打磨工序', desc:'匠人用本地幻想石材制作砚台与镇纸，展示区完整呈现选石、雕刻、打磨的过程，也提供小班体验。' },
+    { id:'bambooNoodle', city:'moyu', name:'竹山泉面馆', cat:'food', catName:'地方美食', icon:'🍜', district:'竹泉街', x:115, y:240, time:'07:00—20:30', tip:'山泉清汤面加一份竹笋最鲜', desc:'面馆后墙就是一眼山泉，面条每天现擀。清汤、竹笋和香葱构成朴素招牌，登山前吃一碗最舒服。' },
+    { id:'jadeStation', city:'moyu', name:'墨玉山城站', cat:'transit', catName:'山地铁路', icon:'🚉', district:'青崖镇', x:275, y:220, time:'首班 06:20 · 末班 22:20', tip:'出站右侧步道直达峡谷观景台', desc:'贴着青崖建造的山城车站，站台之间以升降梯和空中廊桥连接，是十城环线海拔变化最大的一站。' },
+    { id:'cliffLibrary', city:'moyu', name:'悬崖藏书洞', cat:'life', catName:'公共阅读', icon:'🕯️', district:'竹泉街', x:395, y:240, time:'09:00—21:00', tip:'洞内恒温，夏天也建议带薄外套', desc:'天然岩洞改造的公共图书室，窗外是竹林与瀑布。每张阅读桌都有一盏暖灯，安静得只剩翻页和水声。' },
+
+    { id:'bubbleWheel', city:'qishui', name:'泡泡摩天轮', cat:'sights', catName:'游乐地标', icon:'🎡', district:'气泡乐园', x:120, y:105, time:'10:00—22:30', tip:'夜场座舱会亮起不同汽水色灯光', desc:'透明泡泡座舱沿巨型轮缘缓慢转动，最高点能俯瞰整个老厂区。每到整点，轮心会喷出一圈无害水雾泡泡。' },
+    { id:'sodaFactory', city:'qishui', name:'汽水博物工厂', cat:'sights', catName:'工业遗产', icon:'🏭', district:'老厂区', x:280, y:80, time:'09:30—18:30', tip:'生产线参观需佩戴参观帽', desc:'保留老式灌装线的工业博物馆，展示汽水市百年配方与瓶标设计，结尾可以调制一瓶专属口味。' },
+    { id:'orangeSoda', city:'qishui', name:'橘子汽水食堂', cat:'food', catName:'主题餐厅', icon:'🍊', district:'泡泡街', x:400, y:130, time:'10:30—21:30', tip:'橘子汽水配炸鱼薯条是经典组合', desc:'由旧仓库改造的橙色食堂，菜单围绕柑橘与气泡展开。所有汽水都可选择无糖和少泡版本。' },
+    { id:'bubbleMetro', city:'qishui', name:'泡泡轻轨总站', cat:'transit', catName:'轨道交通', icon:'🚈', district:'气泡乐园', x:110, y:235, time:'首班 05:50 · 末班 23:30', tip:'1 号线串联主要游乐与工业景点', desc:'圆滚滚的轻轨列车从透明总站出发，站台顶部布满泡泡状天窗，是城市通勤与十城换乘的欢乐枢纽。' },
+    { id:'splashPark', city:'qishui', name:'水花运动场', cat:'life', catName:'运动休闲', icon:'💦', district:'泡泡街', x:275, y:220, time:'08:00—21:00', tip:'浅水区适合初次下水的游客', desc:'旧冷却水池改造的公共运动空间，设有浅水赛道、泡泡球和夜间灯光跑道，储物柜像一排彩色瓶盖。' },
+    { id:'capsuleArcade', city:'qishui', name:'瓶盖游戏厅', cat:'life', catName:'休闲娱乐', icon:'🕹️', district:'老厂区', x:395, y:240, time:'10:00—23:00', tip:'老式游戏机可用场馆代币体验', desc:'收藏各年代街机与桌面游戏的复古空间，装饰全部来自回收瓶盖。每周举行一次不排名的友好挑战赛。' },
+
+    { id:'thousandLantern', city:'dengying', name:'千灯水门', cat:'sights', catName:'运河地标', icon:'🏮', district:'灯影河', x:120, y:105, time:'全天开放 · 18:00 亮灯', tip:'蓝调时刻拍灯光倒影最漂亮', desc:'横跨运河的古城门悬挂着上千盏手工灯，船只从灯下穿过时，倒影会在水面拼出一条流动的光路。' },
+    { id:'lanternMuseum', city:'dengying', name:'彩灯博物馆', cat:'sights', catName:'文化场馆', icon:'🎏', district:'灯会坊', x:280, y:80, time:'09:30—20:30', tip:'地下展厅保留历年灯会主灯', desc:'收藏十城彩灯工艺与历年灯会设计稿，互动区可以为自己的灯面配色，再把图案投到整面墙上。' },
+    { id:'riverTheatre', city:'dengying', name:'河影戏台', cat:'life', catName:'传统表演', icon:'🎭', district:'花船埠', x:400, y:130, time:'演出日 18:30—22:00', tip:'对岸阶梯座位先到先坐', desc:'戏台建在水边，演员的身影与灯光一起映进运河。传统折子戏和现代影子剧在这里轮流上演。' },
+    { id:'sesameCake', city:'dengying', name:'芝麻灯影饼', cat:'food', catName:'传统小吃', icon:'🥮', district:'灯会坊', x:110, y:235, time:'09:00—22:00', tip:'刚出炉的芝麻饼小心烫爪', desc:'饼面用木模印出灯影水门的轮廓，炭火烤至芝麻微焦。甜口是黑芝麻，咸口则加入香菇与竹笋。' },
+    { id:'lanternDock', city:'dengying', name:'灯影运河码头', cat:'transit', catName:'水上交通', icon:'⛴️', district:'灯影河', x:275, y:220, time:'06:30—23:30', tip:'内环船与十城渡轮在不同站台候船', desc:'运河公交与十城渡轮共用的水陆换乘码头，夜间候船厅会以低亮度灯光引导，不打扰沿岸居民。' },
+    { id:'nightBoat', city:'dengying', name:'夜航画舫', cat:'sights', catName:'游船体验', icon:'🛶', district:'花船埠', x:395, y:240, time:'18:00—23:00 · 每小时一班', tip:'顶层露天座位适合拍千灯水门', desc:'小型电动画舫沿运河安静航行，路线经过水门、戏台与灯市，船尾提供热茶和低音量讲解。' }
+  ];
+
+  const districtInfo = {
+    '盐焗山区': { icon:'⛰️', time:'清晨与傍晚', tip:'山路较陡，穿一双防滑猫爪鞋', desc:'鳕鱼市西北部的山地城区，以古老盐场、烤鱼老店和咸鱼博物馆闻名。这里节奏缓慢，连风都带着淡淡香草味。' },
+    '云尾新城': { icon:'🌤️', time:'晴朗午后', tip:'森林公园与机场可顺路安排', desc:'城市最年轻的天际线所在地，现代建筑沿着云尾山脊展开。新城同时拥有国际机场、森林公园与市立医院。' },
+    '鱼腹主城': { icon:'🏙️', time:'全天都适合', tip:'搭乘有轨电车可串联主要地标', desc:'鳕鱼市的行政、商业与文化中心。钟楼、车站、图书馆与甜品小铺都藏在纵横街巷中，适合毫无目的地散步。' },
+    '鳕鳕港': { icon:'⚓', time:'黄昏至入夜', tip:'灯塔亮灯时最适合拍照', desc:'渔船、渡轮与海风味明信片在这里相遇。港区保留着旧仓库改造的小街，也有通向鳕鱼海的长长栈桥。' },
+    '猫爪湾': { icon:'🐾', time:'日落前一小时', tip:'记得带一条擦爪小毛巾', desc:'拥有金色沙滩与温柔海浪的度假城区。白天乘渡轮看海，傍晚沿沙滩散步，是本地猫最推荐的放松路线。' },
+    '月光鱼市': { icon:'🏮', time:'17:00 以后', tip:'夜市人多，请看好自己的小鱼干', desc:'白天是安静的旧市场，入夜后化身灯火璀璨的美食天堂。灯笼、香气和吆喝声会一直延续到月亮升到最高处。' }
+  };
+  const newDistricts = {
+    naigai: {
+      '浮云镇':'雪山脚下的温泉小镇，木屋沿云雾散开，是奶盖市最适合慢住两天的城区。',
+      '奶泡原':'缆车、牧场道路与奶茶工坊在这里交汇，也是欣赏云海和雪山的高处平台。',
+      '牧场高地':'芝士牧场与周末手作集市所在地，宽阔草坡上总能听见舒缓的牛铃。'
+    },
+    shanhu: {
+      '贝壳礁':'水族馆与椰子冰室所在的悠闲街区，建筑屋顶都像一枚枚打开的贝壳。',
+      '珊瑚湾':'彩虹浅滩与浮潜步道所在地，海水清澈，是珊瑚角市最适合亲近海洋的城区。',
+      '潮汐港':'渡轮、灯塔和露天剧场共享一片港湾，潮水涨落决定了这里每天的节奏。'
+    },
+    songguo: {
+      '松涛林':'古老松树与森林铁路的故乡，松果塔在林梢上为每一位旅人指路。',
+      '橡果谷':'树冠步道和木工村分布在溪流两侧，适合散步，也适合静下心来完成一件手作。',
+      '苔藓镇':'松饼香与萤火虫共同装点的森林小镇，入夜后仍保留着克制的暖色灯光。'
+    },
+    xingsha: {
+      '星砂原':'天文台与银河夜市所在的沙丘城区，白天安静，入夜后变得璀璨热闹。',
+      '月牙绿洲':'沙漠旅行中的清凉驿站，沙舟车站与新月湖让这里成为十城著名的换乘风景。',
+      '陨石谷':'古老陨石坑、闪光沙丘与星空营地构成独特的沙漠景观，适合留宿一夜。'
+    },
+    fengling: {
+      '铃兰坡':'千铃塔与茶铺坐落在香草梯田之间，是风铃市声音最丰富、气味最温柔的城区。',
+      '回声谷':'风之回廊和古镇车站沿山脊展开，风声与铃声在这里形成天然音乐。',
+      '风铃古镇':'石板路、旧粮仓书局与层叠梯田保存着完整古镇风貌，适合不带计划地闲逛。'
+    },
+    mitao: {
+      '桃源坡':'古桃园与果酱课堂所在的缓坡城区，四季都有不同花香，也是蜜桃市最适合体验农事的地方。',
+      '花田镇':'瞭望塔与蝴蝶花房被大片花田环抱，花期时小火车会加开观景车厢。',
+      '蜜桃老街':'蜜饯铺与小火车总站所在的商业街，老建筑保留着果园商号的木招牌。'
+    },
+    moyu: {
+      '砚台谷':'书院与砚台工坊沿溪分布，黑色屋瓦和青石院落保留了墨玉市最完整的读书传统。',
+      '青崖镇':'大峡谷与山城站所在的门户城区，云雾、廊桥和升降梯共同构成独特山地景观。',
+      '竹泉街':'山泉面馆与悬崖藏书洞藏在竹林深处，适合登山之后慢慢吃面、读书。'
+    },
+    qishui: {
+      '气泡乐园':'摩天轮、轻轨总站和运动空间组成的城市客厅，白天夜晚都充满活力。',
+      '老厂区':'老汽水生产线被保留为博物馆与游戏空间，是了解城市工业记忆的核心街区。',
+      '泡泡街':'主题食堂和公共运动场聚集在轻轨两侧，彩色瓶盖装饰贯穿整条街。'
+    },
+    dengying: {
+      '灯影河':'千灯水门与运河码头所在的历史水道，也是夜航画舫和水上公交的主要路线。',
+      '灯会坊':'彩灯博物馆与传统饼铺聚集在手作街巷，常年都能体验彩灯制作。',
+      '花船埠':'河影戏台与夜航画舫从这里出发，水面、灯光和戏声构成灯影市最迷人的夜景。'
+    }
+  };
+  const districtCity = {};
+  Object.keys(districtInfo).forEach(name => { districtCity[name] = 'xueyu'; });
+  Object.entries(newDistricts).forEach(([cityId, entries]) => {
+    Object.entries(entries).forEach(([name, desc]) => {
+      districtInfo[name] = { icon:cityById[cityId].icon, time:cityById[cityId].time, tip:cityById[cityId].tip, desc };
+      districtCity[name] = cityId;
+    });
+  });
+
+  const $ = id => document.getElementById(id);
+  const svg = $('cityMap');
+  const viewport = $('viewport');
+  const state = { scale:1, tx:0, ty:0, category:'all', city:'all', district:null, query:'', selected:null, detailCity:'all', favoritesOnly:false, dragging:false, moved:false, route:false, showLabels:true };
+  let saved = new Set();
+  let currentTour = [];
+  try { saved = new Set(JSON.parse(localStorage.getItem('xueyu-saved') || '[]')); } catch (e) {}
+  try {
+    if (localStorage.getItem('xueyu-theme') === 'night') document.body.classList.add('night');
+  } catch (e) {}
+  $('themeToggle').textContent = document.body.classList.contains('night') ? '☀️' : '🌙';
+
+  function makeSVG(tag, attrs, text) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs || {}).forEach(([k,v]) => el.setAttribute(k, v));
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function mapPoint(p) {
+    const c = cityById[p.city];
+    return { x:c.ox + p.x * c.scale, y:c.oy + p.y * c.scale };
+  }
+
+  function buildCityNav() {
+    const nav = $('cityNav');
+    [{ id:'all', name:'十城全景' }, ...cities].forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'city-chip' + (c.id === 'all' ? ' active' : '');
+      btn.dataset.city = c.id;
+      btn.textContent = c.name;
+      btn.addEventListener('click', () => selectCity(c.id));
+      nav.appendChild(btn);
+    });
+  }
+
+  function buildMarkers() {
+    const layer = $('markers');
+    places.forEach(p => {
+      const point = mapPoint(p);
+      const g = makeSVG('g', { class:'marker', transform:`translate(${point.x} ${point.y})`, 'data-id':p.id, 'data-city':p.city, tabindex:'0', role:'button', 'aria-label':`${cityById[p.city].name} ${p.name}` });
+      g.appendChild(makeSVG('circle', { class:'halo', r:28 }));
+      g.appendChild(makeSVG('circle', { class:'pin', r:19 }));
+      g.appendChild(makeSVG('text', { class:'marker-emoji', y:1 }, p.icon));
+      const w = Math.max(64, p.name.length * 11 + 14);
+      g.appendChild(makeSVG('rect', { class:'label-bg', x:-w/2, y:24, width:w, height:20, rx:10 }));
+      g.appendChild(makeSVG('text', { class:'marker-label', y:38 }, p.name));
+      g.addEventListener('click', e => { e.stopPropagation(); if (!state.moved) selectPlace(p.id, true); });
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPlace(p.id, true); } });
+      layer.appendChild(g);
+    });
+  }
+
+  function filteredPlaces() {
+    const q = state.query.trim().toLowerCase();
+    return places.filter(p => {
+      const catOK = state.category === 'all' || p.cat === state.category;
+      const cityOK = state.city === 'all' || p.city === state.city;
+      const districtOK = !state.district || p.district === state.district;
+      const savedOK = !state.favoritesOnly || saved.has(p.id);
+      const text = `${p.name} ${cityById[p.city].name} ${p.district} ${p.catName} ${p.desc} ${p.tip}`.toLowerCase();
+      return catOK && cityOK && districtOK && savedOK && (!q || text.includes(q));
+    });
+  }
+
+  function renderList() {
+    const matches = filteredPlaces();
+    const ids = new Set(matches.map(p => p.id));
+    document.querySelectorAll('.marker').forEach(m => {
+      m.classList.toggle('filtered', !ids.has(m.dataset.id));
+      m.classList.toggle('selected', m.dataset.id === state.selected);
+    });
+    $('resultCount').textContent = `${matches.length} 个地点`;
+    $('favoritesFilter').classList.toggle('active', state.favoritesOnly);
+    $('favoritesFilter').textContent = `${state.favoritesOnly ? '♥' : '♡'} 收藏 ${saved.size}`;
+    $('placeList').innerHTML = '';
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = '🐱<br>没有找到这条小鱼干。<br>换个关键词或清除筛选试试。<br><button id="emptyReset">清除全部筛选</button>';
+      $('placeList').appendChild(empty);
+      $('emptyReset').addEventListener('click', clearFilters);
+      return;
+    }
+    matches.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'place-item' + (state.selected === p.id ? ' active' : '');
+      btn.dataset.id = p.id;
+      btn.innerHTML = `<span class="place-icon">${p.icon}</span><span><span class="place-name">${p.name}${saved.has(p.id) ? ' ♥' : ''}</span><span class="place-meta">${cityById[p.city].name} · ${p.district} · ${p.catName}</span></span><span class="place-arrow">›</span>`;
+      btn.addEventListener('click', () => { selectPlace(p.id, true); if (innerWidth <= 740) $('sidebar').classList.remove('open'); });
+      $('placeList').appendChild(btn);
+    });
+  }
+
+  function syncChrome() {
+    document.querySelectorAll('.city-chip').forEach(b => b.classList.toggle('active', b.dataset.city === state.city));
+    const selectedPlace = places.find(p => p.id === state.selected);
+    const displayCityId = selectedPlace ? selectedPlace.city : (state.detailCity !== 'all' ? state.detailCity : state.city);
+    const displayCity = cityById[displayCityId];
+    $('currentCityBreadcrumb').textContent = displayCity ? displayCity.name + (state.district ? ` · ${state.district}` : '') : '十城全景';
+    $('weatherIcon').textContent = displayCity ? displayCity.weatherIcon : '🌤️';
+    $('weatherText').textContent = displayCity ? displayCity.weather : '十城联播 · 适合出发';
+    updateDistrictFilter();
+  }
+
+  function applyTransform() {
+    viewport.setAttribute('transform', `translate(${state.tx} ${state.ty}) scale(${state.scale})`);
+    $('zoomValue').textContent = Math.round(state.scale * 100) + '%';
+    svg.classList.toggle('overview', state.city === 'all' && state.scale < 1.45);
+  }
+
+  function zoomAt(factor, point) {
+    const old = state.scale;
+    const next = Math.max(.65, Math.min(4, old * factor));
+    if (next === old) return;
+    const p = point || { x:1180, y:825 };
+    state.tx = p.x - (p.x - state.tx) * next / old;
+    state.ty = p.y - (p.y - state.ty) * next / old;
+    state.scale = next;
+    applyTransform();
+  }
+
+  function eventPoint(e) {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  function focusPoint(x, y, targetScale) {
+    const scale = targetScale || Math.max(state.scale, 1.8);
+    state.scale = Math.max(.65, Math.min(4, scale));
+    state.tx = 1180 - x * state.scale;
+    state.ty = 825 - y * state.scale;
+    applyTransform();
+  }
+
+  function focusCity(cityId) {
+    const c = cityById[cityId];
+    if (c) focusPoint(c.cx, c.cy, c.zoom);
+  }
+
+  function hideDetailButtons() {
+    $('placeButtons').style.display = 'none';
+    $('cityButtons').style.display = 'none';
+    $('tourButtons').style.display = 'none';
+  }
+
+  function clearRoute() {
+    $('routeLayer').innerHTML = '';
+    state.route = false;
+    currentTour = [];
+    $('routeInfo').classList.remove('show');
+    $('routeInfo').innerHTML = '';
+    $('routeBtn').textContent = '🐾 规划猫步路线';
+  }
+
+  function selectPlace(id, focus) {
+    const p = places.find(item => item.id === id);
+    if (!p) return;
+    if (state.city !== 'all' && state.city !== p.city) state.city = p.city;
+    if (state.district && state.district !== p.district) state.district = null;
+    state.selected = id;
+    state.detailCity = p.city;
+    clearRoute();
+    document.querySelectorAll('.district').forEach(d => d.classList.toggle('active', d.dataset.district === p.district));
+    $('detailIcon').textContent = p.icon;
+    $('detailKicker').textContent = `${p.catName} · ${cityById[p.city].name.toUpperCase()}`;
+    $('detailName').textContent = p.name;
+    $('detailDesc').textContent = p.desc;
+    $('detailMetaLabel').textContent = '所在城区';
+    $('detailDistrict').textContent = `${cityById[p.city].name} · ${p.district}`;
+    $('detailTime').textContent = p.time;
+    $('detailTip').textContent = p.tip;
+    hideDetailButtons();
+    $('placeButtons').style.display = 'flex';
+    updateSaveButton();
+    $('detailCard').classList.add('show');
+    $('mapStatus').textContent = `正在探索 · ${cityById[p.city].name} · ${p.name}`;
+    if (focus) {
+      const point = mapPoint(p);
+      focusPoint(point.x, point.y - 20, Math.max(state.scale, cityById[p.city].zoom));
+    }
+    renderList();
+    syncChrome();
+  }
+
+  function showCityDetail(cityId) {
+    const c = cityById[cityId];
+    if (!c) return;
+    state.detailCity = cityId;
+    const count = places.filter(p => p.city === cityId).length;
+    const districtCount = new Set(places.filter(p => p.city === cityId).map(p => p.district)).size;
+    $('detailIcon').textContent = c.icon;
+    $('detailKicker').textContent = 'CITY GUIDE · 城市指南';
+    $('detailName').textContent = c.name;
+    $('detailDesc').textContent = c.desc;
+    $('detailMetaLabel').textContent = '城市内容';
+    $('detailDistrict').textContent = `${districtCount} 个城区 · ${count} 个精选地标`;
+    $('detailTime').textContent = c.time;
+    $('detailTip').textContent = c.tip;
+    hideDetailButtons();
+    $('cityButtons').style.display = 'flex';
+    $('detailCard').classList.add('show');
+    $('mapStatus').textContent = `${c.name} · ${count} 个地标自由探索`;
+    syncChrome();
+  }
+
+  function selectCity(cityId) {
+    state.city = cityId;
+    state.district = null;
+    state.query = '';
+    $('searchInput').value = '';
+    state.selected = null;
+    state.detailCity = cityId;
+    clearRoute();
+    document.querySelectorAll('.district,.marker').forEach(el => el.classList.remove('active','selected'));
+    if (cityId === 'all') {
+      $('detailCard').classList.remove('show');
+      state.scale = 1; state.tx = 0; state.ty = 0;
+      applyTransform();
+      $('mapStatus').textContent = `十城全景 · ${places.length} 个地标自由探索`;
+      showToast('已切换十城全景，跨城搜索仍然可用');
+    } else {
+      showCityDetail(cityId);
+      focusCity(cityId);
+    }
+    renderList();
+    syncChrome();
+  }
+
+  function selectDistrict(name) {
+    const info = districtInfo[name];
+    const cityId = districtCity[name];
+    if (!info || !cityId) return;
+    const turningOff = state.district === name && state.city === cityId;
+    state.city = cityId;
+    state.district = turningOff ? null : name;
+    state.query = '';
+    $('searchInput').value = '';
+    state.selected = null;
+    state.detailCity = cityId;
+    clearRoute();
+    document.querySelectorAll('.district').forEach(d => d.classList.toggle('active', !turningOff && d.dataset.district === name));
+    document.querySelectorAll('.marker').forEach(m => m.classList.remove('selected'));
+    if (turningOff) {
+      showCityDetail(cityId);
+      showToast(`已取消 ${name} 筛选`);
+    } else {
+      const count = places.filter(p => p.district === name).length;
+      $('detailIcon').textContent = info.icon;
+      $('detailKicker').textContent = 'DISTRICT GUIDE · 城区指南';
+      $('detailName').textContent = name;
+      $('detailDesc').textContent = info.desc;
+      $('detailMetaLabel').textContent = '所在城市';
+      $('detailDistrict').textContent = `${cityById[cityId].name} · ${count} 个精选地点`;
+      $('detailTime').textContent = info.time;
+      $('detailTip').textContent = info.tip;
+      hideDetailButtons();
+      $('cityButtons').style.display = 'flex';
+      $('detailCard').classList.add('show');
+      $('mapStatus').textContent = `城区筛选 · ${cityById[cityId].name} · ${name}`;
+      focusCity(cityId);
+      showToast(`已筛选 ${name}，再点一次可取消`);
+    }
+    renderList();
+    syncChrome();
+  }
+
+  function updateDistrictFilter() {
+    $('districtFilter').classList.toggle('show', !!state.district);
+    $('districtFilterText').textContent = state.district ? `📍 ${cityById[state.city].name} · ${state.district}` : '';
+  }
+
+  function updateSaveButton() {
+    const active = saved.has(state.selected);
+    $('saveBtn').classList.toggle('saved', active);
+    $('saveBtn').textContent = active ? '♥ 已收藏' : '☆ 收藏';
+  }
+
+  function routePath(points) {
+    if (points.length < 2) return '';
+    let d = `M${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const distance = Math.sqrt(dx*dx + dy*dy);
+      const bend = Math.min(70, distance * .12);
+      const mx = (a.x + b.x) / 2 - dy / (distance || 1) * bend;
+      const my = (a.y + b.y) / 2 + dx / (distance || 1) * bend;
+      d += ` Q${mx} ${my} ${b.x} ${b.y}`;
+    }
+    return d;
+  }
+
+  function drawRoute(routePlaces) {
+    const layer = $('routeLayer');
+    layer.innerHTML = '';
+    const points = routePlaces.map(mapPoint);
+    layer.appendChild(makeSVG('path', { class:'route-path', d:routePath(points) }));
+    points.forEach((point, index) => {
+      const circleClass = index === 0 ? 'route-start' : (index === points.length - 1 ? 'route-end' : 'route-stop');
+      layer.appendChild(makeSVG('circle', { class:circleClass, cx:point.x, cy:point.y, r:index === 0 || index === points.length - 1 ? 10 : 12 }));
+      if (points.length > 2) layer.appendChild(makeSVG('text', { class:'route-stop-number', x:point.x, y:point.y + 1 }, index + 1));
+    });
+  }
+
+  function planRoute() {
+    const p = places.find(item => item.id === state.selected);
+    if (!p) return;
+    if (state.route === 'place') { clearRoute(); return; }
+    const c = cityById[p.city];
+    const start = places.find(item => item.id === c.gateway);
+    if (!start || start.id === p.id) {
+      showToast('这里已经是本城路线的出发点，换个目的地试试');
+      return;
+    }
+    clearRoute();
+    drawRoute([start, p]);
+    const dx = p.x - start.x, dy = p.y - start.y;
+    const distance = Math.sqrt(dx*dx + dy*dy);
+    const km = Math.max(.4, distance / (p.city === 'xueyu' ? 115 : 95)).toFixed(1);
+    const mins = Math.max(5, Math.round(distance / (p.city === 'xueyu' ? 8 : 6)));
+    $('routeInfo').innerHTML = `🐾 <strong>模拟猫步路线</strong><br>${start.name} → ${p.name}<br>约 ${km} 喵公里 · 步行约 ${mins} 分钟`;
+    $('routeInfo').classList.add('show');
+    $('routeBtn').textContent = '✕ 清除路线';
+    state.route = 'place';
+    const a = mapPoint(start), b = mapPoint(p);
+    const globalDistance = Math.hypot(b.x-a.x, b.y-a.y);
+    focusPoint((a.x+b.x)/2, (a.y+b.y)/2, Math.max(1.25, Math.min(c.zoom, 900/(globalDistance+300))));
+    showToast('路线已生成，跟着小鱼干出发吧！');
+  }
+
+  function buildTour(requestedCity) {
+    const cityId = requestedCity || (state.city !== 'all' ? state.city : (state.selected ? places.find(p => p.id === state.selected).city : 'all'));
+    clearRoute();
+    state.city = cityId;
+    state.district = null;
+    state.category = 'all';
+    state.favoritesOnly = false;
+    state.query = '';
+    $('searchInput').value = '';
+    document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+    state.selected = null;
+    state.detailCity = cityId;
+    document.querySelectorAll('.marker').forEach(m => m.classList.remove('selected'));
+    let tourPlaces, title, desc;
+    if (cityId === 'all') {
+      tourPlaces = cities.map(c => places.find(p => p.id === c.highlight)).filter(Boolean);
+      title = '十城精华大漫游';
+      desc = '每座城市精选一个代表地标，串联雪山、海港、森林、沙漠、果园、书院、乐园与运河。路线是幻想导览，适合当作十城旅行愿望清单。';
+      state.scale = 1; state.tx = 0; state.ty = 0;
+      applyTransform();
+    } else {
+      const c = cityById[cityId];
+      if (!c) return;
+      tourPlaces = c.tour.map(id => places.find(p => p.id === id)).filter(Boolean);
+      title = `${c.name}轻漫游`;
+      desc = `从 ${places.find(p => p.id === c.gateway).name} 出发，串起 ${c.name} 的代表景观与特色味道。数字编号就是推荐游览顺序。`;
+      focusCity(cityId);
+    }
+    if (tourPlaces.length < 2) return;
+    currentTour = tourPlaces;
+    drawRoute(tourPlaces);
+    state.route = 'tour';
+    $('detailIcon').textContent = '🧭';
+    $('detailKicker').textContent = cityId === 'all' ? 'PROVINCE TOUR · 十城路线' : 'CITY TOUR · 城市路线';
+    $('detailName').textContent = title;
+    $('detailDesc').textContent = desc;
+    $('detailMetaLabel').textContent = '路线规模';
+    $('detailDistrict').textContent = cityId === 'all' ? `${cities.length} 城 · ${tourPlaces.length} 站` : `${cityById[cityId].name} · ${tourPlaces.length} 站`;
+    $('detailTime').textContent = cityId === 'all' ? '建议 10—12 天' : cityById[cityId].time;
+    $('detailTip').textContent = cityId === 'all' ? '复制行程后，可按自己的节奏拆成多段旅行' : '路线可反向游览，夜间景点建议留在最后';
+    $('routeInfo').innerHTML = `<strong>推荐顺序</strong><ol>${tourPlaces.map(p => `<li>${cityById[p.city].name} · ${p.name}</li>`).join('')}</ol>`;
+    $('routeInfo').classList.add('show');
+    hideDetailButtons();
+    $('tourButtons').style.display = 'flex';
+    $('detailCard').classList.add('show');
+    $('mapStatus').textContent = `${title} · ${tourPlaces.length} 站`;
+    renderList();
+    syncChrome();
+    showToast(`已生成 ${tourPlaces.length} 站漫游路线`);
+  }
+
+  let toastTimer;
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message;
+    $('toast').classList.add('show');
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2400);
+  }
+
+  function resetView() {
+    selectCity('all');
+  }
+
+  function clearFilters() {
+    state.category = 'all';
+    state.city = 'all';
+    state.district = null;
+    state.query = '';
+    state.selected = null;
+    state.detailCity = 'all';
+    state.favoritesOnly = false;
+    $('searchInput').value = '';
+    document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+    clearRoute();
+    $('detailCard').classList.remove('show');
+    document.querySelectorAll('.district').forEach(d => d.classList.remove('active'));
+    state.scale = 1; state.tx = 0; state.ty = 0;
+    applyTransform();
+    $('mapStatus').textContent = `十城全景 · ${places.length} 个地标自由探索`;
+    renderList();
+    syncChrome();
+    showToast('已清除搜索、分类、城市与收藏筛选');
+  }
+
+  function randomPlace(cityId) {
+    let pool = cityId ? places.filter(p => p.city === cityId) : filteredPlaces();
+    if (!pool.length) { showToast('当前筛选没有可探索的地点，先清除筛选吧'); return; }
+    if (pool.length > 1 && state.selected) pool = pool.filter(p => p.id !== state.selected);
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    selectPlace(p.id, true);
+    if (innerWidth <= 740) $('sidebar').classList.remove('open');
+    showToast(`小鱼干替你选中了：${p.name}`);
+  }
+
+  function copyText(text, successMessage) {
+    const fallback = () => {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      area.remove();
+      showToast(ok ? successMessage : '复制失败，请手动选择详情文字');
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => showToast(successMessage)).catch(fallback);
+    } else fallback();
+  }
+
+  function copySelectedPlace() {
+    const p = places.find(item => item.id === state.selected);
+    if (!p) return;
+    copyText(`${p.name}｜${cityById[p.city].name} · ${p.district}\n开放时间：${p.time}\n猫咪贴士：${p.tip}\n${p.desc}`, '地点信息已复制');
+  }
+
+  function copyCurrentTour() {
+    if (!currentTour.length) return;
+    const title = $('detailName').textContent;
+    const lines = currentTour.map((p, i) => `${i + 1}. ${cityById[p.city].name} · ${p.name}（${p.time}）`);
+    copyText(`咸鱼省幻想地图｜${title}\n${lines.join('\n')}\n\n纯幻想行程，不作真实导航使用。`, '完整漫游行程已复制');
+  }
+
+  $('filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    state.category = btn.dataset.filter;
+    document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('active', b === btn));
+    renderList();
+  });
+  $('favoritesFilter').addEventListener('click', () => {
+    state.favoritesOnly = !state.favoritesOnly;
+    renderList();
+    showToast(state.favoritesOnly ? `只显示已收藏的 ${saved.size} 个地点` : '已显示全部收藏状态');
+  });
+  $('searchInput').addEventListener('input', e => {
+    state.query = e.target.value;
+    if (state.query.trim()) {
+      state.city = 'all';
+      state.district = null;
+      state.detailCity = 'all';
+    }
+    renderList();
+    syncChrome();
+  });
+  $('clearDistrict').addEventListener('click', () => {
+    if (!state.district) return;
+    state.district = null;
+    clearRoute();
+    showCityDetail(state.city);
+    renderList();
+    syncChrome();
+  });
+  document.querySelectorAll('.district').forEach(d => d.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!state.moved) selectDistrict(d.dataset.district);
+  }));
+  document.querySelectorAll('.city-land').forEach(c => c.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!state.moved) selectCity(c.dataset.city);
+  }));
+
+  $('zoomIn').addEventListener('click', () => zoomAt(1.25));
+  $('zoomOut').addEventListener('click', () => zoomAt(.8));
+  $('zoomValue').addEventListener('click', resetView);
+  $('resetView').addEventListener('click', resetView);
+  $('tourBtn').addEventListener('click', () => buildTour());
+  $('randomPlace').addEventListener('click', () => randomPlace());
+  $('cityTourBtn').addEventListener('click', () => buildTour(state.detailCity));
+  $('cityRandomBtn').addEventListener('click', () => randomPlace(state.detailCity === 'all' ? null : state.detailCity));
+  $('copyPlaceBtn').addEventListener('click', copySelectedPlace);
+  $('copyTourBtn').addEventListener('click', copyCurrentTour);
+  $('clearTourBtn').addEventListener('click', () => {
+    const cityId = state.detailCity;
+    clearRoute();
+    if (cityId === 'all') {
+      $('detailCard').classList.remove('show');
+      $('mapStatus').textContent = `十城全景 · ${places.length} 个地标自由探索`;
+    } else showCityDetail(cityId);
+    renderList();
+    syncChrome();
+  });
+  $('labelsToggle').addEventListener('click', () => {
+    state.showLabels = !state.showLabels;
+    document.body.classList.toggle('hide-labels', !state.showLabels);
+    $('labelsToggle').classList.toggle('active', !state.showLabels);
+    showToast(state.showLabels ? '地标名称已显示；全景下悬停可看名称' : '地标名称已隐藏，图标仍然保留');
+  });
+
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? 1.12 : .89, eventPoint(e));
+  }, { passive:false });
+  svg.addEventListener('dblclick', e => {
+    if (e.target.closest && e.target.closest('.marker,.district,.city-land')) return;
+    e.preventDefault();
+    zoomAt(1.35, eventPoint(e));
+  });
+
+  let drag = null;
+  svg.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const p = eventPoint(e);
+    drag = { x:p.x, y:p.y, tx:state.tx, ty:state.ty };
+    state.moved = false;
+    state.dragging = true;
+    svg.classList.add('dragging');
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = eventPoint(e);
+    const dx = p.x - drag.x, dy = p.y - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) state.moved = true;
+    state.tx = drag.tx + dx;
+    state.ty = drag.ty + dy;
+    applyTransform();
+  });
+  function endDrag(e) {
+    if (!drag) return;
+    drag = null;
+    state.dragging = false;
+    svg.classList.remove('dragging');
+    if (svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    setTimeout(() => { state.moved = false; }, 0);
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  $('detailClose').addEventListener('click', () => {
+    $('detailCard').classList.remove('show');
+    clearRoute();
+    document.querySelectorAll('.marker').forEach(m => m.classList.remove('selected'));
+    document.querySelectorAll('.district').forEach(d => d.classList.toggle('active', !!state.district && d.dataset.district === state.district));
+    state.selected = null;
+    state.detailCity = state.city;
+    if (state.district) $('mapStatus').textContent = `城区筛选 · ${cityById[state.city].name} · ${state.district}`;
+    else if (state.city !== 'all') $('mapStatus').textContent = `${cityById[state.city].name} · 自由探索中`;
+    else $('mapStatus').textContent = `十城全景 · ${places.length} 个地标自由探索`;
+    renderList();
+    syncChrome();
+  });
+  $('routeBtn').addEventListener('click', planRoute);
+  $('saveBtn').addEventListener('click', () => {
+    if (!state.selected) return;
+    if (saved.has(state.selected)) saved.delete(state.selected);
+    else saved.add(state.selected);
+    try { localStorage.setItem('xueyu-saved', JSON.stringify([...saved])); } catch (e) {}
+    updateSaveButton();
+    renderList();
+    showToast(saved.has(state.selected) ? '已收进你的小鱼干口袋' : '已取消收藏');
+  });
+  $('themeToggle').addEventListener('click', () => {
+    document.body.classList.toggle('night');
+    const night = document.body.classList.contains('night');
+    $('themeToggle').textContent = night ? '☀️' : '🌙';
+    try { localStorage.setItem('xueyu-theme', night ? 'night' : 'day'); } catch (e) {}
+    showToast(night ? '夜航模式：十城灯火已亮起' : '日间模式：海风正好');
+  });
+  $('listToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+  document.addEventListener('keydown', e => {
+    const typing = document.activeElement === $('searchInput');
+    if (e.key === '/' && !typing) { e.preventDefault(); $('searchInput').focus(); }
+    if (e.key === 'Escape') { $('detailClose').click(); $('sidebar').classList.remove('open'); $('searchInput').blur(); }
+    if (typing) return;
+    if (e.key === '+' || e.key === '=') zoomAt(1.2);
+    if (e.key === '-') zoomAt(.83);
+    if (e.key === '0') resetView();
+    if (e.key.toLowerCase() === 'r') randomPlace();
+    if (e.key.toLowerCase() === 't') buildTour();
+  });
+
+  buildCityNav();
+  buildMarkers();
+  hideDetailButtons();
+  renderList();
+  applyTransform();
+  syncChrome();
+})();
+</script>
+</body>
+</html>
